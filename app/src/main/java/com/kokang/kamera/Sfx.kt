@@ -56,6 +56,12 @@ class Sfx(ctx: Context) {
             val b = if (t2 > 0) (rnd.nextFloat() * 2 - 1) * exp(-t2 * 180f) * 0.8f else 0f
             a + b + sin(2 * PI.toFloat() * 220f * t) * exp(-t * 80f) * 0.3f
         }
+        // instant print being pushed out by the little motor
+        make("whirr", 900) { t ->
+            val env = minOf(1f, t * 30f) * minOf(1f, (0.9f - t) * 20f).coerceAtLeast(0f)
+            (sin(2 * PI.toFloat() * 118f * t) * 0.45f + sin(2 * PI.toFloat() * 236f * t + sin(2 * PI.toFloat() * 31f * t)) * 0.25f +
+                (rnd.nextFloat() * 2 - 1) * 0.12f) * env
+        }
         make("door", 160) { t ->
             sin(2 * PI.toFloat() * 90f * t) * exp(-t * 30f) * 0.9f + (rnd.nextFloat() * 2 - 1) * exp(-t * 120f) * 0.6f
         }

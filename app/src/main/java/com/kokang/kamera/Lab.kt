@@ -85,9 +85,67 @@ object Lab {
         }.start()
     }
 
+    /**
+     * Instant film: one frame is developed right after it is taken and framed in a white card.
+     * Calls back on the main thread with the finished print (or null on failure).
+     */
+    fun developInstant(ctx: Context, rollId: Long, raw: File, film: Film, onDone: (File?) -> Unit) {
+        val main = Handler(Looper.getMainLooper())
+        Thread {
+            var out: File? = null
+            try {
+                val bmp = load(raw, film)
+                val w = bmp.width; val h = bmp.height
+                val px = IntArray(w * h)
+                bmp.getPixels(px, 0, w, 0, 0, w, h)
+                FilmLook.process(px, w, h, film, rollId + raw.name.hashCode())
+                bmp.setPixels(px, 0, w, 0, 0, w, h)
+                if (raw.name.contains("_d1")) dateStamp(bmp, raw.lastModified(), false)
+                val card = instantCard(bmp, film)
+                bmp.recycle()
+                val roll = Roll(Rolls.dir(ctx, rollId))
+                val f = File(roll.printsDir, raw.name.substring(0, 2) + ".jpg")
+                FileOutputStream(f).use { card.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                card.recycle()
+                export(ctx, roll, f, "Instant_${rollId}_${f.name}")
+                raw.delete()
+                out = f
+            } catch (e: Throwable) { e.printStackTrace() }
+            main.post { onDone(out) }
+        }.start()
+    }
+
+    /** White instant-film card around the image; the thick strip sits below the image in the card's natural orientation. */
+    fun instantCard(img: Bitmap, film: Film): Bitmap {
+        val wide = film.id == "instawide"
+        val natural = if (wide) img.width >= img.height else img.height >= img.width
+        val src = if (natural) img else Bitmap.createBitmap(img, 0, 0, img.width, img.height, Matrix().apply { postRotate(90f) }, true)
+        // millimetres: image width, side margin, top margin, bottom strip
+        val imgW = if (wide) 99f else 46f
+        val side = if (wide) 4.5f else 4f
+        val top = 6.5f; val bottom = 17.5f
+        val k = src.width / imgW
+        val cw = (src.width + 2 * side * k).toInt(); val ch = (src.height + (top + bottom) * k).toInt()
+        val card = Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888)
+        val c = Canvas(card)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, cw.toFloat(), ch.toFloat(), 0xFFF8F6F0.toInt(), 0xFFEDEAE2.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, cw.toFloat(), ch.toFloat(), p)
+        p.shader = null
+        c.drawBitmap(src, side * k, top * k, null)
+        // the image sits a hair below the paper surface
+        p.style = Paint.Style.STROKE; p.strokeWidth = k * 0.25f; p.color = 0x22000000
+        c.drawRect(side * k, top * k, side * k + src.width, top * k + src.height, p)
+        if (src !== img) src.recycle()
+        if (natural) return card
+        val r = Bitmap.createBitmap(card, 0, 0, cw, ch, Matrix().apply { postRotate(-90f) }, true)
+        card.recycle()
+        return r
+    }
+
     /** Decode, rotate per EXIF, crop to the film's frame ratio. */
     private fun load(f: File, film: Film): Bitmap {
-        val LONG_SIDE = if (film.ratio > 2.4f) 3000 else if (film.diptych) 1500 else 2000
+        val LONG_SIDE = if (film.ratio > 2.4f) 3000 else if (film.diptych || film.instant) 1500 else 2000
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, o)
         var s = 1

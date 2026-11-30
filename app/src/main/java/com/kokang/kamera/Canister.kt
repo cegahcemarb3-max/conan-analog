@@ -48,7 +48,7 @@ object Canister {
         c.drawText(f.name, 56f, 176f, p)
         p.typeface = Typeface.DEFAULT
         p.textSize = 26f
-        c.drawText("${f.gauge}  •  ${f.frames} EXP", 56f, 226f, p)
+        c.drawText("${f.gauge}    ${f.frames} EXP", 56f, 226f, p)
         // sisi B: ISO besar
         p.color = opaque(f.c2)
         c.drawRoundRect(410f, 62f, 690f, 238f, 14f, 14f, p)
@@ -58,12 +58,13 @@ object Canister {
         p.textAlign = Paint.Align.CENTER
         c.drawText(f.iso.toString(), 550f, 172f, p)
         p.textSize = 30f
-        c.drawText("ISO  •  ${f.frames}", 550f, 218f, p)
+        c.drawText("ISO", 550f, 218f, p)
         b
     }
 
     /** @param h tinggi total tabung, @param rot rotasi dalam radian */
     fun draw(c: Canvas, f: Film, cx: Float, cy: Float, h: Float, rot: Float) {
+        if (f.instant) { drawPack(c, f, cx, cy, h, rot); return }
         val tex = label(f)
         val bodyH = h * 0.76f
         val r = h * 0.27f
@@ -111,6 +112,60 @@ object Canister {
             intArrayOf(0xFF101010.toInt(), 0xFF555555.toInt(), 0xFF101010.toInt()), null, Shader.TileMode.CLAMP)
         c.drawRect(cx - r * 0.3f, top - capH - h * 0.08f, cx + r * 0.3f, top - capH + 1f, sp)
         sp.shader = null
+        sp.color = Color.BLACK
+    }
+
+    /** Instant film cartridge: a flat plastic box seen at three-quarter view. */
+    fun drawPack(c: Canvas, f: Film, cx: Float, cy: Float, h: Float, rot: Float) {
+        val wide = f.id == "instawide"
+        val ph = h * (if (wide) 0.54f else 0.84f)
+        val pw = h * (if (wide) 0.68f else 0.56f)
+        val d = h * 0.07f * (0.6f + 0.4f * kotlin.math.abs(kotlin.math.sin(rot)))
+        val l = cx - pw / 2 - d / 2; val t = cy - ph / 2 + d / 2
+        val r = l + pw; val b = t + ph
+        sp.shader = null
+        sp.color = 0x55000000
+        c.drawOval(l - pw * 0.05f, b - h * 0.01f, r + d + pw * 0.05f, b + h * 0.06f, sp)
+        // top and side faces
+        val path = android.graphics.Path()
+        sp.color = 0xFF3C3C3E.toInt()
+        path.moveTo(l, t); path.lineTo(l + d, t - d); path.lineTo(r + d, t - d); path.lineTo(r, t); path.close()
+        c.drawPath(path, sp)
+        sp.color = 0xFF141416.toInt()
+        path.reset(); path.moveTo(r, t); path.lineTo(r + d, t - d); path.lineTo(r + d, b - d); path.lineTo(r, b); path.close()
+        c.drawPath(path, sp)
+        // front face
+        sp.alpha = 255; sp.shader = LinearGradient(l, t, r, b, intArrayOf(0xFF4A4A4E.toInt(), 0xFF26262A.toInt()), null, Shader.TileMode.CLAMP)
+        c.drawRoundRect(l, t, r, b, h * 0.015f, h * 0.015f, sp)
+        sp.shader = null
+        // film sheet window and the dark slit where prints come out
+        val m = pw * 0.09f
+        sp.color = 0xFF17171A.toInt()
+        c.drawRect(l + m, t + m, r - m, t + m + ph * 0.06f, sp)
+        sp.color = 0xFFF2F0EA.toInt()
+        val lt = t + m + ph * 0.12f; val lb = b - m
+        c.drawRoundRect(l + m, lt, r - m, lb, h * 0.01f, h * 0.01f, sp)
+        sp.color = opaque(f.c2)
+        c.drawRect(l + m, lb - (lb - lt) * 0.2f, r - m, lb, sp)
+        val tp = Paint(Paint.ANTI_ALIAS_FLAG)
+        tp.textAlign = Paint.Align.CENTER
+        tp.color = 0xFF2A2A2A.toInt()
+        tp.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
+        val inner = r - l - 2 * m
+        val lh = lb - lt
+        tp.textSize = minOf(inner * 0.15f, lh * 0.12f)
+        c.drawText(f.maker.uppercase(), (l + r) / 2, lt + lh * 0.2f, tp)
+        tp.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        tp.textSize = minOf(inner * 0.22f, lh * 0.2f)
+        val words = f.name.split(" ")
+        c.drawText(words.first(), (l + r) / 2, lt + lh * 0.44f, tp)
+        tp.textSize = minOf(inner * 0.16f, lh * 0.14f)
+        c.drawText(words.drop(1).joinToString(" ").uppercase(), (l + r) / 2, lt + lh * 0.63f, tp)
+        tp.color = Color.WHITE; tp.textSize = minOf(inner * 0.12f, lh * 0.13f)
+        c.drawText("${f.frames} EXP", (l + r) / 2, lb - lh * 0.05f, tp)
+        // glossy edge
+        sp.color = 0x30FFFFFF
+        c.drawRect(l, t, l + pw * 0.04f, b, sp)
         sp.color = Color.BLACK
     }
 }

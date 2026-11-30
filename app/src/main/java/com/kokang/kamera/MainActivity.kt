@@ -31,6 +31,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
@@ -44,7 +45,7 @@ import com.kokang.kamera.CameraBodyView.Alert
 import java.io.File
 import java.util.concurrent.Executors
 
-class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.Listener, ShelfView.Listener {
+class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.Listener, ShelfView.Listener, CameraFrontView.Listener {
 
     private lateinit var st: CamState
     private lateinit var root: FrameLayout
@@ -54,6 +55,12 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
     private lateinit var preview: PreviewView
     private lateinit var vfOverlay: View
     private lateinit var sfx: Sfx
+    private lateinit var front: CameraFrontView
+    private lateinit var printView: InstantPrintView
+    private var provider: ProcessCameraProvider? = null
+    private var selfie = false
+    private var flipping = false
+    private val analysisExec = Executors.newSingleThreadExecutor()
     private var gallery: View? = null
     private var imageCapture: ImageCapture? = null
     private val io = Executors.newSingleThreadExecutor()
@@ -106,8 +113,14 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         root.addView(preview, FrameLayout.LayoutParams(10, 10))
         root.addView(vfOverlay, FrameLayout.LayoutParams(10, 10))
         root.addView(back, FrameLayout.LayoutParams(-1, -1))
+        front = CameraFrontView(this).also { it.st = st; it.listener = this; it.visibility = View.GONE }
+        root.addView(front, FrameLayout.LayoutParams(-1, -1))
+        val dist = 14000 * resources.displayMetrics.density
+        body.cameraDistance = dist; front.cameraDistance = dist
         shelf = ShelfView(this).also { it.listener = this; it.visibility = View.GONE }
         root.addView(shelf, FrameLayout.LayoutParams(-1, -1))
+        printView = InstantPrintView(this)
+        root.addView(printView, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
 
         body.onVfLayout = { r ->
@@ -122,7 +135,9 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
+                    printView.visibility == View.VISIBLE -> printView.dismiss()
                     gallery != null -> hideGallery()
+                    selfie -> onTurnBack()
                     shelf.visibility == View.VISIBLE -> { if (!shelf.developing) { if (shelf.selected != null) { shelf.selected = null; shelf.invalidate() } else onShelfBack() } }
                     back.visibility == View.VISIBLE -> onCloseDoor()
                     else -> finish()
@@ -160,17 +175,47 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
     }
 
     override fun onStart() { super.onStart(); orient?.enable(); body.removeCallbacks(batteryPoll); body.post(batteryPoll) }
-    override fun onStop() { super.onStop(); orient?.disable(); st.save() }
-    override fun onDestroy() { super.onDestroy(); sfx.release(); io.shutdown() }
+    override fun onStop() { super.onStop(); orient?.disable(); st.save(); widget() }
+    override fun onDestroy() { super.onDestroy(); sfx.release(); io.shutdown(); analysisExec.shutdown() }
+
+    /** Redraws home screen widgets off the main thread. */
+    private fun widget() { val app = applicationContext; io.execute { try { ConanWidget.refresh(app) } catch (_: Exception) {} } }
 
     // ------------------------------------------------------------------ kamera
 
-    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
     private fun startCamera() {
         val fut = ProcessCameraProvider.getInstance(this)
         fut.addListener({
+            try { provider = fut.get(); bind() } catch (e: Exception) { body.alert(Alert.ERR); toast("Camera failed to start: ${e.message}") }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    /** Rear camera feeds the viewfinder; in selfie mode the front camera feeds the little mirror instead. */
+    @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+    @Suppress("DEPRECATION")
+    private fun bind() {
+        val provider = provider ?: return
+        run {
             try {
-                val provider = fut.get()
+                provider.unbindAll()
+                imageCapture = null
+                if (selfie) {
+                    val ia = ImageAnalysis.Builder()
+                        .setTargetResolution(android.util.Size(480, 360))
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                        .build()
+                    ia.setAnalyzer(analysisExec) { img ->
+                        try { val b = img.toBitmap(); front.frameRot = img.imageInfo.rotationDegrees; front.frame = b } catch (_: Exception) {}
+                        img.close()
+                    }
+                    val ic = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
+                    val sel = if (provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                    provider.bindToLifecycle(this, sel, ia, ic)
+                    st.focused = true
+                    imageCapture = ic
+                    return@run
+                }
                 val pb = Preview.Builder()
                 Camera2Interop.Extender(pb).setSessionCaptureCallback(object : CameraCaptureSession.CaptureCallback() {
                     override fun onCaptureCompleted(s: CameraCaptureSession, rq: CaptureRequest, r: TotalCaptureResult) {
@@ -186,13 +231,12 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
                 })
                 val pv = pb.build().also { it.setSurfaceProvider(preview.surfaceProvider) }
                 val ic = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
-                provider.unbindAll()
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, pv, ic)
                 imageCapture = ic
             } catch (e: Exception) {
                 body.alert(Alert.ERR); toast("Camera failed to start: ${e.message}")
             }
-        }, ContextCompat.getMainExecutor(this))
+        }
     }
 
     // ------------------------------------------------------------------ CameraBodyView.Listener
@@ -232,20 +276,88 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         val ic = imageCapture ?: return
         st.cocked = false
         st.frames += 1
+        if (f.instant && st.frames >= f.frames) st.rewound = true      // empty pack: nothing to rewind
         st.save()
+        widget()
         sfx.play("shutter")
         body.invalidate()
         val frame = st.frames
-        ic.flashMode = if (st.flash) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
-        val file = Lab.rawFile(this, st.rollId, frame, st.date)
+        val rollId = st.rollId
+        val wasSelfie = selfie
+        // the selfie "flash" is the screen itself lighting up your face
+        ic.flashMode = if (st.flash && !selfie) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
+        val file = Lab.rawFile(this, rollId, frame, st.date)
+        if (f.instant && !wasSelfie) { sfx.play("whirr", 0.7f); printView.eject(f) }
         ic.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(), io, object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(r: ImageCapture.OutputFileResults) {
-                if (frame >= f.frames) body.post { body.alert(Alert.REWIND) }
+                body.post {
+                    if (wasSelfie) flip(false) { if (f.instant) { sfx.play("whirr", 0.7f); printView.eject(f) } }
+                    if (f.instant) Lab.developInstant(this@MainActivity, rollId, file, f) { out -> printView.develop(out) }
+                    if (frame >= f.frames) body.alert(if (f.instant) Alert.OPEN else Alert.REWIND)
+                }
             }
             override fun onError(e: ImageCaptureException) {
-                body.post { body.alert(Alert.ERR) }
+                body.post {
+                    if (wasSelfie) flip(false)
+                    if (f.instant) printView.dismiss()
+                    body.alert(Alert.ERR)
+                }
             }
         })
+    }
+
+    // ------------------------------------------------------------------ selfie (front of the camera)
+
+    override fun onSelfie() {
+        val f = st.film
+        when {
+            flipping -> {}
+            f == null -> body.alert(Alert.NOFILM)
+            st.rewinding || st.rewound -> body.alert(Alert.OPEN)
+            st.frames >= f.frames -> body.alert(Alert.REWIND)
+            !st.cocked -> { sfx.play("tick", 0.5f); body.alert(Alert.WIND) }
+            else -> flip(true)
+        }
+    }
+
+    override fun onFrontShutter() {
+        val f = st.film ?: return
+        if (flipping || !st.cocked) return
+        if (imageCapture == null) { body.alert(Alert.ERR); return }
+        if (st.flash) {
+            android.animation.ValueAnimator.ofFloat(0f, 1f, 1f, 0f).apply {
+                duration = 700
+                addUpdateListener { front.flashGlow = it.animatedValue as Float; front.invalidate() }
+                start()
+            }
+            front.postDelayed({ fire(f) }, 160)
+        } else fire(f)
+    }
+
+    override fun onTurnBack() { if (selfie && !flipping) flip(false) }
+
+    /** Turns the camera around: a quick flip, then the matching camera is bound. */
+    private fun flip(toFront: Boolean, after: (() -> Unit)? = null) {
+        if (selfie == toFront || flipping) { after?.invoke(); return }
+        flipping = true
+        selfie = toFront
+        front.frame = null
+        sfx.play("clunk", 0.4f)
+        val out: View = if (toFront) body else front
+        val inn: View = if (toFront) front else body
+        preview.visibility = View.INVISIBLE; vfOverlay.visibility = View.INVISIBLE
+        bind()
+        out.animate().rotationY(if (toFront) 90f else -90f).setDuration(170).withEndAction {
+            out.visibility = View.GONE; out.rotationY = 0f
+            inn.rotationY = if (toFront) -90f else 90f
+            inn.visibility = View.VISIBLE
+            inn.animate().rotationY(0f).setDuration(170).withEndAction {
+                if (!toFront) { preview.visibility = View.VISIBLE; vfOverlay.visibility = View.VISIBLE }
+                flipping = false
+                body.invalidate()
+                after?.invoke()
+            }.start()
+        }.start()
     }
 
     override fun onFlash() { st.flash = !st.flash; st.save(); sfx.play("tick"); body.invalidate() }
@@ -273,7 +385,7 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         val need = 360f * maxOf(1.5f, st.frames / 4f)      // satu putaran menggulung 4 frame
         st.rewindShown = (st.frames * (1f - rewindAcc / need)).coerceAtLeast(0f)
         if (rewindAcc >= need) {
-            st.rewinding = false; st.rewound = true; st.rewindShown = -1f; st.save()
+            st.rewinding = false; st.rewound = true; st.rewindShown = -1f; st.save(); widget()
             sfx.play("clunk")
             body.alert(Alert.OPEN)
         }
@@ -299,11 +411,13 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
             val shots = st.frames
             val id = st.rollId
             st.eject()
+            widget()
             if (shots == 0) {
                 Rolls.dir(this, id).deleteRecursively()
                 back.note = "Roll removed with no exposures."
             } else {
                 val roll = Rolls.create(this, id, f, shots)
+                if (f.instant) { roll.developed = true; roll.save() }
                 showShelf(roll.id)
             }
         }
@@ -314,6 +428,7 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
 
     override fun onLoad(f: Film) {
         st.load(f)
+        widget()
         sfx.play("door")
         showBack(false)
         body.alert(Alert.LOADED, f.frames)
@@ -337,6 +452,7 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
 
     private fun showShelf(selectId: Long?) {
         shelf.rolls = Rolls.list(this)
+        shelf.stackThumb = instantPrints().firstOrNull()?.let { BitmapFactory.decodeFile(it.path, BitmapFactory.Options().apply { inSampleSize = 8 }) }
         shelf.selected = shelf.rolls.firstOrNull { it.id == selectId }
         shelf.visibility = View.VISIBLE
         shelf.invalidate()
@@ -359,11 +475,12 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
 
     override fun onDelete(r: Roll) {
         val what = if (r.developed) "its ${r.prints().size} prints, including the copies saved to your phone gallery" else "its ${r.shots} undeveloped frames"
+        val thing = if (r.film?.instant == true) "the top instant pack" else "the roll"
         android.app.AlertDialog.Builder(this).setTitle("Delete \"${r.name}\"?")
-            .setMessage("This throws away the roll and $what. It cannot be undone.")
+            .setMessage("This throws away $thing and $what. It cannot be undone.")
             .setPositiveButton("Delete") { _, _ ->
                 Rolls.delete(this, r)
-                shelf.rolls = Rolls.list(this); shelf.selected = null; shelf.invalidate()
+                showShelf(null)
             }
             .setNegativeButton("Cancel", null).show()
     }
@@ -383,13 +500,18 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
 
     override fun onViewPrints(r: Roll) = showGallery(r)
 
+    /** Every instant print from every pack, newest first. */
+    private fun instantPrints(): List<File> =
+        Rolls.list(this).filter { it.film?.instant == true }.sortedByDescending { it.ejectedAt }.flatMap { it.prints().reversed() }
+
     // ------------------------------------------------------------------ prints of one roll
 
     private fun hideGallery() { gallery?.let { root.removeView(it) }; gallery = null }
 
     private fun showGallery(roll: Roll) {
         hideGallery()
-        val files = roll.prints()
+        val inst = roll.film?.instant == true
+        val files = if (inst) instantPrints() else roll.prints()
         val dp = resources.displayMetrics.density
         val wrap = FrameLayout(this).apply { setBackgroundColor(0xFF1B1A17.toInt()); isClickable = true }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -398,7 +520,8 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
             setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt())
         }
         head.addView(TextView(this).apply {
-            text = "${roll.name}  •  ${roll.film?.fullName ?: ""}  •  ${files.size} prints"; setTextColor(0xFFFFE9A8.toInt()); textSize = 16f
+            text = if (inst) "Instant stack, ${files.size} prints" else "${roll.name}, ${roll.film?.fullName ?: ""}, ${files.size} prints"
+            setTextColor(0xFFFFE9A8.toInt()); textSize = 16f
             typeface = Typeface.DEFAULT_BOLD
         }, LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(TextView(this).apply {
@@ -428,11 +551,11 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
                 override fun getItemId(i: Int) = i.toLong()
                 override fun getView(i: Int, cv: View?, parent: ViewGroup): View {
                     val iv = (cv as? ImageView) ?: ImageView(this@MainActivity).apply {
-                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        scaleType = if (inst) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
                         setBackgroundColor(0xFF2B2A28.toInt())
                     }
                     val cw = (parent.width - (24 + 18) * dp) / 4f
-                    iv.layoutParams = ViewGroup.LayoutParams(-1, (cw * 2f / 3f).toInt().coerceAtLeast(40))
+                    iv.layoutParams = ViewGroup.LayoutParams(-1, (cw * (if (inst) 1f else 2f / 3f)).toInt().coerceAtLeast(40))
                     val f = files[i]
                     iv.tag = f.name
                     val hit = cache.get(f.name)
@@ -461,7 +584,7 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         iv.setImageBitmap(BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 2 }))
         layer.addView(iv, FrameLayout.LayoutParams(-1, -1))
         layer.addView(TextView(this).apply {
-            text = "${roll.name}  •  ${roll.film?.fullName ?: "Film"}  •  frame ${f.nameWithoutExtension}   (tap to go back)"
+            text = if (roll.film?.instant == true) "Instant print   (tap to go back)" else "${roll.name}, ${roll.film?.fullName ?: "Film"}, frame ${f.nameWithoutExtension}   (tap to go back)"
             setTextColor(0xFFFFE9A8.toInt()); textSize = 13f
             setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt())
             setBackgroundColor(0x99000000.toInt())

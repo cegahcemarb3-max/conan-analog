@@ -41,9 +41,11 @@ data class Film(
     val barrel: Int = 0,      // 0..100 barrel distortion
     val leak: Int = 0,        // 0..100 random red-orange light leaks
     val diptych: Boolean = false,
-    val formatNote: String = "35mm full frame 3:2"
+    val formatNote: String = "35mm full frame 3:2",
+    val instant: Boolean = false, // develops right after each shot, prints in a white frame
+    val variant: String = ""      // short label when several films share one picker slot
 ) {
-    val gauge get() = when (id) { "gex617", "holgah120" -> "120"; "saku110" -> "110"; else -> "35mm" }
+    val gauge get() = when (id) { "gex617", "holgah120" -> "120"; "saku110" -> "110"; "instamini", "instawide" -> "instant"; else -> "35mm" }
     val fullName get() = if (name.startsWith(maker)) name else "$maker $name"
 }
 
@@ -162,8 +164,34 @@ object Films {
             temp = 8, tint = 3, contrast = 8, highlights = -12, shadows = 6, saturation = 4, ev = 0.2f,
             lift = 8, white = 250, shTint = 0x3F6F6A, hiTint = 0xF2D9B8, grain = 40, grainSize = 1.3f,
             ratio = 1f, vignette = 65, edgeSoft = 60, baseSoft = 8, leak = 30, barrel = 24,
-            formatNote = "Square 1:1, light leaks included")
+            formatNote = "Square 1:1, light leaks included"),
+
+        // ------------------------------------------------ instant (one picker slot, two sizes)
+        Film("instamini", "Pujifilem", "Instaks Mini", 800, "Instant film", 10,
+            "Pocket-size instant prints. Bright and airy, soft contrast, highlights that blow out easily, cool cyan shadows.",
+            "Parties, friends, the fridge door",
+            0xF4F1EA, 0xE84C8B, 0x2A2A2A,
+            temp = -4, tint = -5, contrast = -8, highlights = 12, shadows = 14, saturation = -6, ev = 0.35f,
+            lift = 18, white = 244, shTint = 0x3E6A70, hiTint = 0xF6F2E6, grain = 14, grainSize = 0.9f,
+            ratio = 46f / 62f, vignette = 28, edgeSoft = 18, baseSoft = 12,
+            formatNote = "Instant mini, 46 x 62 mm image on a white card", instant = true, variant = "MINI"),
+        Film("instawide", "Pujifilem", "Instaks Wide", 800, "Instant film", 10,
+            "The big instant print. Same airy colour as the mini, room for groups and landscapes.",
+            "Group shots, trips, wide scenes",
+            0xF4F1EA, 0x2E8BC9, 0x2A2A2A,
+            temp = -3, tint = -4, contrast = -6, highlights = 10, shadows = 12, saturation = -4, ev = 0.3f,
+            lift = 16, white = 245, shTint = 0x3E6A70, hiTint = 0xF6F2E6, grain = 14, grainSize = 0.9f,
+            ratio = 99f / 62f, vignette = 24, edgeSoft = 14, baseSoft = 10,
+            formatNote = "Instant wide, 99 x 62 mm image on a white card", instant = true, variant = "WIDE")
     )
 
     fun byId(id: String?): Film? = all.firstOrNull { it.id == id }
+
+    /** Picker slots: every film is its own slot, except the instant sizes which share one. */
+    val slots: List<List<Film>> by lazy {
+        val out = ArrayList<List<Film>>()
+        all.filter { !it.instant }.forEach { out.add(listOf(it)) }
+        out.add(all.filter { it.instant })
+        out
+    }
 }

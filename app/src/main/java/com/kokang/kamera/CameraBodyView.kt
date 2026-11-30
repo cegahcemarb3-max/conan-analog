@@ -43,6 +43,8 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         fun onLatchAttempt(): Boolean
         fun onLatch()
         fun onLab()
+        /** Turn the camera around for a selfie (only allowed once wound). */
+        fun onSelfie()
     }
 
     var st: CamState? = null
@@ -60,6 +62,9 @@ class CameraBodyView(ctx: Context) : View(ctx) {
     private val flashSw = RectF()
     private val dateSw = RectF()
     private val labBtn = RectF()
+    private val selfBtn = RectF()
+    private val memo = RectF()
+    private var selfDown = false
     private var shX = 0f; private var shY = 0f; private var shR = 0f
     private var crX = 0f; private var crY = 0f; private var crR = 0f
     private var cnX = 0f; private var cnY = 0f; private var cnR = 0f
@@ -132,6 +137,8 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         grip.set(W - 52 * u, 19 * u, W - 3 * u, 97 * u)
         shX = W - 27 * u; shY = 54 * u; shR = 13.5f * u
         labBtn.set(W - 47 * u, 82 * u, W - 8 * u, 92 * u)
+        selfBtn.set(grip.centerX() - 8.5f * u, grip.top + 4.5f * u, grip.centerX() + 8.5f * u, grip.top + 12.5f * u)
+        memo.set(window.right + 5 * u, door.top + 3.2f * u, window.right + 37 * u, door.top + 14.5f * u)
         flashSw.set(8 * u, 25 * u, 26 * u, 33 * u)
         dateSw.set(8 * u, 46 * u, 26 * u, 54 * u)
         crX = 17 * u; crY = 78 * u; crR = 12 * u
@@ -201,6 +208,7 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         drawSwitch(c, dateSw, s?.date == true, "DATE")
         drawCrank(c, s)
         drawShutter(c)
+        drawSelfieButton(c, s)
 
         // tombol amplop hasil cuci
         p.color = 0xFF2A2927.toInt()
@@ -253,14 +261,31 @@ class CameraBodyView(ctx: Context) : View(ctx) {
             intArrayOf(0xFF3A3936.toInt(), 0xFF2B2A28.toInt(), 0xFF1E1D1C.toInt()), null, Shader.TileMode.CLAMP)
         c.drawRoundRect(grip, 5 * u, 5 * u, p)
         p.shader = null
-        p.color = 0x22FFFFFF
-        var y = grip.top + 4 * u
-        var row = 0
-        while (y < grip.bottom - 3 * u) {
-            var x = grip.left + 4 * u + if (row % 2 == 0) 0f else 1.5f * u
-            while (x < grip.right - 3 * u) { c.drawCircle(x, y, 0.35f * u, p); x += 3 * u }
-            y += 2.6f * u; row++
+        // moulded rubber ribs running down the grip
+        var x = grip.left + 3.5f * u
+        while (x < grip.right - 3 * u) {
+            p.color = 0x50000000; c.drawRect(x, grip.top + 3 * u, x + 0.55f * u, grip.bottom - 3 * u, p)
+            p.color = 0x16FFFFFF; c.drawRect(x + 0.55f * u, grip.top + 3 * u, x + 0.8f * u, grip.bottom - 3 * u, p)
+            x += 2.2f * u
         }
+    }
+
+    private fun drawSelfieButton(c: Canvas, s: CamState?) {
+        val r = selfBtn
+        p.color = 0xFF0E0E0E.toInt(); c.drawRoundRect(r.left - 0.6f * u, r.top - 0.6f * u, r.right + 0.6f * u, r.bottom + 0.6f * u, 2.6f * u, 2.6f * u, p)
+        val dy = if (selfDown) 0.4f * u else 0f
+        p.alpha = 255; p.shader = LinearGradient(0f, r.top, 0f, r.bottom,
+            if (selfDown) intArrayOf(0xFF2A2A2A.toInt(), 0xFF3A3A3A.toInt()) else intArrayOf(0xFF4C4B48.toInt(), 0xFF262524.toInt()), null, Shader.TileMode.CLAMP)
+        c.drawRoundRect(r.left, r.top + dy, r.right, r.bottom + dy, 2.2f * u, 2.2f * u, p)
+        p.shader = null
+        // tiny round mirror icon
+        val mx = r.left + 3.6f * u; val my = r.centerY() + dy
+        p.alpha = 255; p.shader = RadialGradient(mx - 0.5f * u, my - 0.5f * u, 2.4f * u, intArrayOf(0xFFFFFFFF.toInt(), 0xFF9FA6AE.toInt(), 0xFF3C4148.toInt()), null, Shader.TileMode.CLAMP)
+        c.drawCircle(mx, my, 1.8f * u, p); p.shader = null
+        p.style = Paint.Style.STROKE; p.strokeWidth = 0.3f * u; p.color = 0xFFB9B6AC.toInt()
+        c.drawCircle(mx, my, 1.9f * u, p); p.style = Paint.Style.FILL
+        val ready = s?.cocked == true && s.film != null
+        text("SELFIE", r.left + 6.4f * u, my + 1f * u, 2.5f * u, if (ready) 0xFFF2E6C4.toInt() else 0xFF8C887E.toInt(), Typeface.DEFAULT_BOLD)
     }
 
     private fun drawDoor(c: Canvas, s: CamState?) {
@@ -280,10 +305,69 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         c.drawRoundRect(door.left - 2 * u, door.top + 7 * u, door.left + 1.2f * u, door.top + 17 * u, u, u, p)
         c.drawRoundRect(door.left - 2 * u, door.bottom - 17 * u, door.left + 1.2f * u, door.bottom - 7 * u, u, u, p)
 
-        val f2 = s?.film
-        val info = if (f2 != null) "${f2.fullName}  •  ${f2.frames} EXP" else "EMPTY  •  NO FILM LOADED"
-        text(info, window.right + 5 * u, door.top + 9 * u, 3.4f * u, 0xFF55534B.toInt(), Typeface.DEFAULT_BOLD)
-        text("AUTO FOCUS  •  35mm  •  DX", window.right + 5 * u, door.top + 13.5f * u, 2.3f * u, 0xFF8A877D.toInt(), Typeface.DEFAULT_BOLD)
+        drawMemo(c, s?.film)
+        // moulded lettering on the door, no ink: light lower edge, dark upper edge
+        val ex = memo.right + 4 * u
+        emboss("AUTO FOCUS", ex, door.top + 8.4f * u, 2.6f * u)
+        emboss("35 mm", ex, door.top + 12.6f * u, 2.6f * u)
+        tp.typeface = Typeface.DEFAULT_BOLD; tp.textSize = 2.6f * u
+        val dxX = ex + tp.measureText("35 mm") + 2.4f * u
+        p.style = Paint.Style.STROKE; p.strokeWidth = 0.28f * u
+        p.color = 0x90FFFFFF.toInt(); c.drawRoundRect(dxX, door.top + 10.2f * u, dxX + 5.4f * u, door.top + 13.6f * u, 0.8f * u, 0.8f * u, p)
+        p.color = 0x60000000; c.drawRoundRect(dxX - 0.15f * u, door.top + 9.95f * u, dxX + 5.25f * u, door.top + 13.35f * u, 0.8f * u, 0.8f * u, p)
+        p.style = Paint.Style.FILL
+        emboss("DX", dxX + 2.7f * u, door.top + 12.85f * u, 2.2f * u, Paint.Align.CENTER)
+    }
+
+    private fun emboss(s: String, x: Float, y: Float, size: Float, al: Paint.Align = Paint.Align.LEFT) {
+        text(s, x + 0.12f * u, y + 0.14f * u, size, 0xA0FFFFFF.toInt(), Typeface.DEFAULT_BOLD, al)
+        text(s, x - 0.1f * u, y - 0.12f * u, size, 0x70000000, Typeface.DEFAULT_BOLD, al)
+        text(s, x, y, size, 0xFFB7B3A8.toInt(), Typeface.DEFAULT_BOLD, al)
+    }
+
+    /** Memo holder: a clip on the door that holds the torn-off end flap of the film box. */
+    private fun drawMemo(c: Canvas, f: Film?) {
+        val m = memo
+        p.color = 0x55000000; c.drawRoundRect(m.left, m.top + 0.5f * u, m.right, m.bottom + 0.5f * u, 1.2f * u, 1.2f * u, p)
+        p.alpha = 255; p.shader = LinearGradient(0f, m.top, 0f, m.bottom, intArrayOf(0xFFEDEBE4.toInt(), 0xFF8E8B83.toInt(), 0xFFCFCCC3.toInt()), null, Shader.TileMode.CLAMP)
+        c.drawRoundRect(m, 1.2f * u, 1.2f * u, p); p.shader = null
+        val inn = RectF(m.left + 0.9f * u, m.top + 0.9f * u, m.right - 0.9f * u, m.bottom - 0.9f * u)
+        p.color = 0xFF2A2927.toInt(); c.drawRect(inn, p)
+        c.save(); c.clipRect(inn)
+        if (f == null) {
+            text("FILM MEMO", inn.centerX(), inn.centerY() + 1f * u, 2.4f * u, 0xFF4A4844.toInt(), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
+        } else {
+            // the cardboard flap, slightly crooked
+            c.save(); c.rotate(-1.2f, inn.centerX(), inn.centerY())
+            val fl = RectF(inn.left + 0.3f * u, inn.top + 0.2f * u, inn.right - 0.2f * u, inn.bottom + 0.4f * u)
+            p.color = (f.c1 or (0xFF shl 24)); c.drawRect(fl, p)
+            p.color = (f.c2 or (0xFF shl 24)); c.drawRect(fl.left, fl.top, fl.right, fl.top + 1.6f * u, p)
+            c.drawRect(fl.right - 8.5f * u, fl.top, fl.right, fl.bottom, p)
+            val ink = f.c3 or (0xFF shl 24)
+            text(f.maker.uppercase(), fl.left + 1.2f * u, fl.top + 4.4f * u, 1.9f * u, ink, Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC))
+            tp.typeface = Typeface.DEFAULT_BOLD; tp.textSize = 3f * u
+            val nw = fl.width() - 11 * u
+            val ns = if (tp.measureText(f.name) > nw) 3f * u * nw / tp.measureText(f.name) else 3f * u
+            text(f.name, fl.left + 1.2f * u, fl.top + 8.2f * u, ns, ink, Typeface.DEFAULT_BOLD)
+            val bx = fl.right - 4.25f * u
+            text(f.iso.toString(), bx, fl.top + 5.6f * u, 2.6f * u, f.c1 or (0xFF shl 24), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
+            text("${f.frames} EXP", bx, fl.top + 8.4f * u, 1.6f * u, f.c1 or (0xFF shl 24), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
+            // torn cardboard edge on the left
+            p.color = 0xFFB9A27A.toInt()
+            path.reset(); path.moveTo(fl.left, fl.top)
+            var yy = fl.top; var k = 0
+            while (yy < fl.bottom) { path.lineTo(fl.left + (if (k % 2 == 0) 0.5f else 0.15f) * u, yy); yy += 0.7f * u; k++ }
+            path.lineTo(fl.left, fl.bottom); path.close(); c.drawPath(path, p)
+            c.restore()
+        }
+        c.restore()
+        // two little clips holding the flap
+        p.color = 0xFFD9D6CD.toInt()
+        c.drawRect(m.left + 3 * u, m.top - 0.2f * u, m.left + 6 * u, m.top + 1.6f * u, p)
+        c.drawRect(m.right - 6 * u, m.top - 0.2f * u, m.right - 3 * u, m.top + 1.6f * u, p)
+        p.color = 0x40000000
+        c.drawRect(m.left + 3 * u, m.top + 1.6f * u, m.left + 6 * u, m.top + 1.9f * u, p)
+        c.drawRect(m.right - 6 * u, m.top + 1.6f * u, m.right - 3 * u, m.top + 1.9f * u, p)
     }
 
     private fun drawWindow(c: Canvas, s: CamState?) {
@@ -372,8 +456,8 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         stQc(c, ax0 + aw * 0.80f, ay0 + 14 * u, -8f, rnd)
         stPhotoLab(c, ax0 + aw * 0.46f, ay0 + 27 * u, 4f, rnd)
         stHolo(c, ax0 + aw * 0.86f, ay0 + 29 * u, -6f, rnd)
-        stY2k(c, grip.left + 9 * u, grip.top + 9 * u, 12f, rnd)
-        stSmiley(c, grip.right - 9 * u, grip.top + 10 * u, -14f, rnd)
+        stY2k(c, grip.left + 7.5f * u, grip.top + 27 * u, 12f, rnd)
+        stSmiley(c, grip.right - 7 * u, grip.top + 26 * u, -14f, rnd)
 
         // scuffed patches: bundles of short parallel strokes
         q.style = Paint.Style.STROKE; q.strokeCap = Paint.Cap.ROUND
@@ -398,24 +482,31 @@ class CameraBodyView(ctx: Context) : View(ctx) {
             q.color = if (rnd.nextInt(3) == 0) 0x38000000 else 0x4AFFFFFF
             c.drawLine(x, y, x + cos(ang) * len, y + sin(ang) * len, q)
         }
-        // paint rubbed off near the corners and where a thumb rests
+        // paint worn thin along the edges where hands hold it (soft bands, no specks)
         q.style = Paint.Style.FILL
-        for (i in 0 until 240) {
-            val edge = rnd.nextInt(4)
-            val t = rnd.nextFloat()
-            val d = rnd.nextFloat() * rnd.nextFloat() * 7 * u
-            val x = when (edge) { 0 -> d; 1 -> W - d; else -> t * W }
-            val y = when (edge) { 2 -> d; 3 -> H - d; else -> t * H }
-            q.color = ((0x20 + rnd.nextInt(0x38)) shl 24) or 0x6B675C
-            c.drawCircle(x, y, (0.1f + rnd.nextFloat() * 0.4f) * u, q)
-        }
-        // specks of dirt
-        for (i in 0 until 160) {
-            q.color = ((0x20 + rnd.nextInt(0x40)) shl 24) or 0x2A2418
-            c.drawCircle(rnd.nextFloat() * W, rnd.nextFloat() * H, (0.06f + rnd.nextFloat() * 0.18f) * u, q)
-        }
+        q.alpha = 255; q.shader = LinearGradient(0f, 0f, 5 * u, 0f, intArrayOf(0x306B675C, 0x006B675C), null, Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 5 * u, H, q)
+        q.alpha = 255; q.shader = LinearGradient(W, 0f, W - 5 * u, 0f, intArrayOf(0x306B675C, 0x006B675C), null, Shader.TileMode.CLAMP)
+        c.drawRect(W - 5 * u, 0f, W, H, q)
+        q.shader = null
+        // a ballpoint scribble someone left on the door
+        scribble(c, door.left + 3 * u, door.bottom - 4 * u)
         drawTextOn = keep
         return b
+    }
+
+    private fun scribble(c: Canvas, x: Float, y: Float) {
+        val hand = Typeface.create("casual", Typeface.NORMAL)
+        c.save(); c.rotate(-4f, x, y)
+        text("rewind first!!", x, y, 2.6f * u, 0x8C1E3A8A.toInt(), hand)
+        val q = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.22f * u; color = 0x7A1E3A8A; strokeCap = Paint.Cap.ROUND }
+        tp.typeface = hand; tp.textSize = 2.6f * u
+        val w = tp.measureText("rewind first!!")
+        path.reset(); path.moveTo(x, y + 1f * u)
+        var xx = x
+        while (xx < x + w) { path.quadTo(xx + 1f * u, y + 1.8f * u, xx + 2f * u, y + 1f * u); xx += 2f * u }
+        c.drawPath(path, q)
+        c.restore()
     }
 
     /** Launcher icon artwork: the worn "NEW!" sticker on its own. */
@@ -504,7 +595,7 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         c.drawRoundRect(-13 * u, -5.5f * u, 13 * u, 5.5f * u, u, u, p)
         p.color = 0xFF1E5AA8.toInt(); c.drawRect(-13 * u, -5.5f * u, 13 * u, -0.6f * u, p)
         text("1 HOUR PHOTO", -11.5f * u, -1.7f * u, 3f * u, 0xFFFFFFFF.toInt(), Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC))
-        text("Prints  •  Reprints  •  Film", -11.5f * u, 2.1f * u, 1.7f * u, 0xFFD3261A.toInt(), Typeface.DEFAULT_BOLD)
+        text("Prints / Reprints / Film", -11.5f * u, 2.1f * u, 1.7f * u, 0xFFD3261A.toInt(), Typeface.DEFAULT_BOLD)
         text("Thank you, come again!", -11.5f * u, 4.3f * u, 1.5f * u, 0xFF55534B.toInt(), Typeface.DEFAULT)
         // right third torn off along a ragged edge
         path.reset(); path.moveTo(14 * u, -6 * u)
@@ -768,12 +859,14 @@ class CameraBodyView(ctx: Context) : View(ctx) {
                     hypot(x - crX, y - crY) < crR + 5 * u -> 5
                     hit(latch, x, y, 4 * u) -> 6
                     hit(labBtn, x, y, 2 * u) -> 7
+                    hit(selfBtn, x, y, 2.5f * u) -> 8
                     else -> 0
                 }
                 lastX = x; lastY = y; tickAcc = 0f
                 when (target) {
                     1 -> windBlocked = l?.onWindAttempt() != true
                     2 -> { shutterDown = true; invalidate() }
+                    8 -> { selfDown = true; performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); invalidate() }
                     6 -> {
                         latchAnim?.cancel(); latchFired = false
                         latchLimit = if (l?.onLatchAttempt() == true) 1f else 0.16f
@@ -839,6 +932,7 @@ class CameraBodyView(ctx: Context) : View(ctx) {
                         }
                     }
                     7 -> if (up) l?.onLab()
+                    8 -> { selfDown = false; invalidate(); if (up && hit(selfBtn, x, y, 4 * u)) l?.onSelfie() }
                 }
                 target = 0
             }

@@ -17,9 +17,12 @@ A debug-signed test build is available on the [Releases page](https://github.com
 - Tiny optical viewfinder only, no big preview. Autofocus with a red LED when in focus.
 - Wind lever, shutter lock, flash toggle, date back, convex-glass frame counter.
 - 12 or 18 frame rolls. Rewind and the back door stay locked until the roll is finished.
-- 17 parody film stocks, including unusual formats (half frame, XPan-like pano, 6x17, 110, Holga).
+- 19 parody film stocks, including unusual formats (half frame, XPan-like pano, 6x17, 110, Holga).
 - 3D roll shelf inside the camera back, plus a wooden shelf where you name, develop, view or delete rolls.
 - Film look engine in pure Kotlin: tone curves, split toning, halation, grain, vignette, light leaks, barrel distortion.
+- Selfie mode: once the camera is wound, turn it around to the front and frame yourself in the tiny convex mirror next to the lens (fed by the front camera). After one shot it turns back.
+- Instant film (Instaks Mini and Wide) in one picker slot: each shot comes out of the camera as a white-framed print that develops on screen. Finished packs pile up as one stack on the shelf.
+- Home screen widget showing the loaded roll, frames left on the dot matrix, and a button into the camera.
 - Red dot-matrix display for warnings (shutter locked, low film, steady, BW, low battery).
 - Procedural sounds, no audio assets.
 
@@ -48,7 +51,10 @@ Screenshot tests (Robolectric) render the views to `app/build/shots`:
 | `FilmLook.kt` | Development pipeline applied to raw frames. |
 | `CameraBodyView.kt` | Camera body, controls, stickers and wear. |
 | `BackDoorView.kt` | Open back door with the 3D roll chooser. |
-| `ShelfView.kt` | Wooden shelf of exposed rolls. |
+| `ShelfView.kt` | Wooden shelf of exposed rolls and the instant stack. |
+| `CameraFrontView.kt` | Front of the camera for selfies, with the convex mirror. |
+| `InstantPrintView.kt` | Instant print ejecting and developing. |
+| `ConanWidget.kt` | Home screen widget. |
 | `Canister.kt` | Pseudo-3D film canister rendering. |
 | `DotMatrix.kt` | 9x9 red dot-matrix display. |
 | `Sfx.kt` | Generated sound effects. |

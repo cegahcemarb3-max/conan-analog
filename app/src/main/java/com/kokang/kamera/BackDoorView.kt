@@ -24,7 +24,9 @@ class BackDoorView(ctx: Context) : View(ctx) {
     }
 
     var listener: Listener? = null
-    var index = 0
+    var index = 0          // picker slot
+    var variant = 0        // size within the slot (instant MINI / WIDE)
+    val current: Film get() = Films.slots[index].let { it[variant.coerceIn(0, it.size - 1)] }
     var developing = false
     var devDone = 0
     var devTotal = 0
@@ -41,6 +43,9 @@ class BackDoorView(ctx: Context) : View(ctx) {
     private val btnClose = RectF()
     private val btnLab = RectF()
     private val canArea = RectF()
+    private val btnV0 = RectF()
+    private val btnV1 = RectF()
+    private val hand = Typeface.create("casual", Typeface.NORMAL)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private var target = 0
@@ -57,6 +62,8 @@ class BackDoorView(ctx: Context) : View(ctx) {
         btnPrev.set(card.left + 3 * u, card.bottom - 16 * u, card.left + 17 * u, card.bottom - 4 * u)
         btnNext.set(card.right - 17 * u, card.bottom - 16 * u, card.right - 3 * u, card.bottom - 4 * u)
         btnLoad.set(btnPrev.right + 3 * u, card.bottom - 16 * u, btnNext.left - 3 * u, card.bottom - 4 * u)
+        btnV0.set(canArea.left + 3 * u, canArea.bottom - 4 * u, canArea.centerX() - 0.5f * u, canArea.bottom + 3 * u)
+        btnV1.set(canArea.centerX() + 0.5f * u, canArea.bottom - 4 * u, canArea.right - 3 * u, canArea.bottom + 3 * u)
     }
 
     private fun t(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, tf: Typeface = Typeface.DEFAULT, al: Paint.Align = Paint.Align.LEFT) {
@@ -113,7 +120,8 @@ class BackDoorView(ctx: Context) : View(ctx) {
         for (i in 0..5) c.drawRect(sp.left - 3.5f * u, gy - gh / 2 + i * gh / 5.6f, sp.left - 2.2f * u, gy - gh / 2 + i * gh / 5.6f + 1.2f * u, p)
         t(c, "PREVIEW IN FILM CHAMBER", ch.centerX(), ch.bottom + 3.4f * u, 2.2f * u, 0xFF777777.toInt(), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
 
-        val f = Films.all[index]
+        val f = current
+        val slot = Films.slots[index]
         // pratinjau tabung di ruang film
         c.save(); c.clipRect(ch)
         p.color = 0x99000000.toInt()
@@ -128,10 +136,20 @@ class BackDoorView(ctx: Context) : View(ctx) {
         p.color = 0xFFEFE6D2.toInt(); c.drawRoundRect(card, 3 * u, 3 * u, p)
         p.color = 0xFFD9CDB2.toInt(); c.drawRect(card.left, card.top + 9 * u, card.right, card.top + 9.4f * u, p)
         t(c, "FILM SHELF", card.left + 4 * u, card.top + 6.6f * u, 3.6f * u, 0xFF7A4B2A.toInt(), Typeface.DEFAULT_BOLD)
-        t(c, "${index + 1} / ${Films.all.size}", card.right - 4 * u, card.top + 6.6f * u, 3.2f * u, 0xFF7A4B2A.toInt(), Typeface.DEFAULT_BOLD, Paint.Align.RIGHT)
+        t(c, "no. ${index + 1} of ${Films.slots.size}", card.right - 4 * u, card.top + 6.6f * u, 3.2f * u, 0xFF7A4B2A.toInt(), hand, Paint.Align.RIGHT)
 
-        Canister.draw(c, f, canArea.centerX(), canArea.centerY() - 1 * u, canArea.height() * 0.84f, rot)
-        t(c, "drag to spin", canArea.centerX(), canArea.bottom + 1.5f * u, 2.1f * u, 0xFFA59A80.toInt(), Typeface.DEFAULT, Paint.Align.CENTER)
+        if (slot.size > 1) {
+            Canister.draw(c, f, canArea.centerX(), canArea.centerY() - 4 * u, canArea.height() * 0.74f, rot)
+            for ((k, r) in listOf(btnV0, btnV1).withIndex()) {
+                val on = k == variant
+                button(c, r, slot[k].variant, if (on) 0xFF1F1B14.toInt() else 0xFFD9CDB2.toInt(), if (on) 0xFFFFE9A8.toInt() else 0xFF5E5646.toInt(), 2.8f)
+            }
+        } else {
+            Canister.draw(c, f, canArea.centerX(), canArea.centerY() - 1 * u, canArea.height() * 0.84f, rot)
+            t(c, "drag to spin", canArea.centerX(), canArea.bottom + 1.5f * u, 2.4f * u, 0xFF9A8E72.toInt(), hand, Paint.Align.CENTER)
+        }
+        // ISO price-gun style sticker on the corner of the picture
+        isoSticker(c, canArea.right - 4 * u, canArea.top + 4 * u, f.iso)
 
         val tx = canArea.right + 3 * u
         val tw = (card.right - 4 * u - tx).toInt().coerceAtLeast(10)
@@ -139,19 +157,21 @@ class BackDoorView(ctx: Context) : View(ctx) {
         tp.typeface = Typeface.DEFAULT_BOLD; tp.textSize = 5.4f * u
         val nameSize = if (tp.measureText(f.fullName) > tw) 5.4f * u * tw / tp.measureText(f.fullName) else 5.4f * u
         t(c, f.fullName, tx, ty, nameSize, 0xFF1F1B14.toInt(), Typeface.DEFAULT_BOLD)
-        ty += 5 * u
-        t(c, "${f.type}  •  ISO ${f.iso}", tx, ty, 3f * u, 0xFF7A4B2A.toInt(), Typeface.DEFAULT_BOLD)
-        ty += 3 * u
+        ty += 2 * u
+        stamp(c, f.type.uppercase(), tx + 0.6f * u, ty + 4.2f * u, 0xFFB5372A.toInt(), -2f)
+        ty += 7 * u
         ty = para(c, f.vibe, tx, ty, tw, 3.3f * u, 0xFF2E2A22.toInt())
-        ty = para(c, "Format: ${f.formatNote}", tx, ty + 1.5f * u, tw, 2.9f * u, 0xFF7A4B2A.toInt())
-        ty = para(c, "Best for: ${f.bestFor}", tx, ty + 1.5f * u, tw, 2.9f * u, 0xFF5E5646.toInt())
-        // lencana isi roll
-        val badge = "${f.frames} EXPOSURES"
-        tp.typeface = Typeface.DEFAULT_BOLD; tp.textSize = 3.2f * u
-        val bw = tp.measureText(badge) + 5 * u
-        p.color = 0xFF1F1B14.toInt()
-        c.drawRoundRect(tx, ty + 2 * u, tx + bw, ty + 8 * u, 3 * u, 3 * u, p)
-        t(c, badge, tx + bw / 2, ty + 6.1f * u, 3.2f * u, 0xFFFFE9A8.toInt(), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
+        ty = tape(c, f.formatNote, tx, ty + 2 * u, tw)
+        ty = para(c, "good for: ${f.bestFor.lowercase()}", tx, ty + 1.2f * u, tw, 3f * u, 0xFF1E3A8A.toInt(), hand)
+        // exposure count, scribbled and circled in marker
+        val badge = "${f.frames} shots"
+        tp.typeface = hand; tp.textSize = 4f * u
+        val bw = tp.measureText(badge)
+        t(c, badge, tx + 2 * u, ty + 6.4f * u, 4f * u, 0xFFC8351F.toInt(), hand)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 0.4f * u; p.color = 0xCCC8351F.toInt()
+        c.save(); c.rotate(-3f, tx + bw / 2, ty + 5 * u)
+        c.drawOval(tx, ty + 1.6f * u, tx + bw + 4 * u, ty + 8.6f * u, p)
+        c.restore(); p.style = Paint.Style.FILL
 
         button(c, btnPrev, "◀", 0xFFD9CDB2.toInt(), 0xFF1F1B14.toInt(), 4.5f)
         button(c, btnNext, "▶", 0xFFD9CDB2.toInt(), 0xFF1F1B14.toInt(), 4.5f)
@@ -167,8 +187,45 @@ class BackDoorView(ctx: Context) : View(ctx) {
         }
     }
 
-    private fun para(c: Canvas, s: String, x: Float, y: Float, w: Int, size: Float, color: Int): Float {
-        tp.typeface = Typeface.DEFAULT; tp.textSize = size; tp.color = color; tp.textAlign = Paint.Align.LEFT
+    /** Rubber stamp: outlined box, uneven red ink, slightly crooked. */
+    private fun stamp(c: Canvas, s: String, x: Float, y: Float, color: Int, rot: Float) {
+        tp.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); tp.textSize = 2.6f * u; tp.letterSpacing = 0.08f
+        val w = tp.measureText(s)
+        c.save(); c.rotate(rot, x, y)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 0.35f * u; p.color = color and 0xD0FFFFFF.toInt()
+        c.drawRoundRect(x, y - 3.4f * u, x + w + 3 * u, y + 1.3f * u, 0.6f * u, 0.6f * u, p)
+        p.style = Paint.Style.FILL
+        tp.color = color and 0xC8FFFFFF.toInt(); tp.textAlign = Paint.Align.LEFT
+        c.drawText(s, x + 1.5f * u, y, tp)
+        tp.letterSpacing = 0f
+        c.restore()
+    }
+
+    /** Strip of masking tape with a handwritten note; returns the y below it. */
+    private fun tape(c: Canvas, s: String, x: Float, y: Float, maxW: Int): Float {
+        tp.typeface = hand; tp.textSize = 2.9f * u
+        val w = minOf(tp.measureText(s) + 4 * u, maxW.toFloat())
+        c.save(); c.rotate(-1f, x, y)
+        p.color = 0xD9E9DDB8.toInt(); c.drawRect(x, y, x + w, y + 5 * u, p)
+        p.color = 0x18000000
+        c.drawRect(x, y, x + 0.4f * u, y + 5 * u, p); c.drawRect(x + w - 0.4f * u, y, x + w, y + 5 * u, p)
+        tp.color = 0xFF2E2A22.toInt(); tp.textAlign = Paint.Align.LEFT
+        c.drawText(android.text.TextUtils.ellipsize(s, tp, w - 3 * u, android.text.TextUtils.TruncateAt.END).toString(), x + 2 * u, y + 3.5f * u, tp)
+        c.restore()
+        return y + 5 * u
+    }
+
+    private fun isoSticker(c: Canvas, x: Float, y: Float, iso: Int) {
+        c.save(); c.rotate(12f, x, y)
+        p.color = 0x40000000; c.drawCircle(x + 0.3f * u, y + 0.5f * u, 4.6f * u, p)
+        p.color = 0xFFF1D23B.toInt(); c.drawCircle(x, y, 4.6f * u, p)
+        t(c, "ISO", x, y - 0.8f * u, 1.8f * u, 0xFF3A2A00.toInt(), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
+        t(c, iso.toString(), x, y + 2.4f * u, 3f * u, 0xFF1A1A1A.toInt(), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
+        c.restore()
+    }
+
+    private fun para(c: Canvas, s: String, x: Float, y: Float, w: Int, size: Float, color: Int, tf: Typeface = Typeface.DEFAULT): Float {
+        tp.typeface = tf; tp.textSize = size; tp.color = color; tp.textAlign = Paint.Align.LEFT
         val sl = StaticLayout.Builder.obtain(s, 0, s.length, tp, w)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1.12f).build()
         c.save(); c.translate(x, y); sl.draw(c); c.restore()
@@ -186,6 +243,8 @@ class BackDoorView(ctx: Context) : View(ctx) {
                     btnLoad.contains(x, y) -> 3
                     btnClose.contains(x, y) -> 4
                     btnLab.contains(x, y) -> 5
+                    Films.slots[index].size > 1 && btnV0.contains(x, y) -> 7
+                    Films.slots[index].size > 1 && btnV1.contains(x, y) -> 8
                     canArea.contains(x, y) -> 6
                     else -> 0
                 }
@@ -197,11 +256,13 @@ class BackDoorView(ctx: Context) : View(ctx) {
                 lastX = x; invalidate()
             }
             MotionEvent.ACTION_UP -> {
-                val n = Films.all.size
+                val n = Films.slots.size
                 when (target) {
-                    1 -> if (btnPrev.contains(x, y)) { index = (index + n - 1) % n; rot = 0.6f }
-                    2 -> if (btnNext.contains(x, y)) { index = (index + 1) % n; rot = 0.6f }
-                    3 -> if (btnLoad.contains(x, y)) listener?.onLoad(Films.all[index])
+                    1 -> if (btnPrev.contains(x, y)) { index = (index + n - 1) % n; variant = 0; rot = 0.6f }
+                    2 -> if (btnNext.contains(x, y)) { index = (index + 1) % n; variant = 0; rot = 0.6f }
+                    7 -> variant = 0
+                    8 -> variant = 1
+                    3 -> if (btnLoad.contains(x, y)) listener?.onLoad(current)
                     4 -> if (btnClose.contains(x, y)) listener?.onCloseDoor()
                     5 -> if (btnLab.contains(x, y)) listener?.onLab()
                     6 -> spinning = true
