@@ -189,13 +189,27 @@ object Lab {
     }
 
     private fun export(ctx: Context, roll: Roll, f: File, name: String) {
-        val cv = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "Conan35_$name")
-            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Conan35")
+        val display = "Conan35_$name"
+        var uri: android.net.Uri? = null
+        // chosen folder first; if it vanished or lost permission, fall back to Pictures/Conan35
+        Settings.saveTree?.let { tree ->
+            try {
+                val parent = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree))
+                uri = android.provider.DocumentsContract.createDocument(ctx.contentResolver, parent, "image/jpeg", display)
+            } catch (_: Exception) { uri = null }
         }
-        val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv) ?: return
-        ctx.contentResolver.openOutputStream(uri)?.use { os -> f.inputStream().use { it.copyTo(os) } }
-        File(roll.dir, "exported.txt").appendText(uri.toString() + "\n")
+        if (uri == null) {
+            val cv = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, display)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Conan35")
+            }
+            uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv)
+        }
+        val u = uri ?: return
+        try {
+            ctx.contentResolver.openOutputStream(u)?.use { os -> f.inputStream().use { it.copyTo(os) } }
+            File(roll.dir, "exported.txt").appendText(u.toString() + "\n")
+        } catch (_: Exception) {}
     }
 }

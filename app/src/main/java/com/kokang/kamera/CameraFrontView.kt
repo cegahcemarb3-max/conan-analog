@@ -284,11 +284,11 @@ class CameraFrontView(ctx: Context) : View(ctx) {
         text(c, "ISO 100 to 800", sx + 6.4f * u, sy + 0.9f * u, 2.3f * u, 0xFFF2F2F2.toInt(), Typeface.DEFAULT_BOLD)
         c.restore()
         // handwritten hint on the plate
-        text(c, "smile at the little mirror :)", grip.right + 5 * u, 92 * u, 3 * u, 0x991E3A8A.toInt(), Typeface.create("casual", Typeface.NORMAL))
+        if (!Settings.newCamera) text(c, "smile at the little mirror :)", grip.right + 5 * u, 92 * u, 3 * u, 0x991E3A8A.toInt(), Typeface.create("casual", Typeface.NORMAL))
         // scratches
         val rnd = java.util.Random(17)
         p.style = Paint.Style.STROKE
-        for (i in 0 until 30) {
+        for (i in 0 until (if (Settings.newCamera) 0 else 30)) {
             val x = rnd.nextFloat() * width; val y = rnd.nextFloat() * height
             val a = rnd.nextFloat() * 3.14f; val len = (3 + rnd.nextFloat() * 20) * u
             p.strokeWidth = (0.08f + rnd.nextFloat() * 0.14f) * u

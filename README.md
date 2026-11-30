@@ -24,6 +24,8 @@ A debug-signed test build is available on the [Releases page](https://github.com
 - INSTANT button swaps in an instant back without finishing the 35mm roll; each back keeps its own roll.
 - Instant film (Instaks Mini and Wide) in one picker slot: each shot comes out of the camera as a white-framed print that develops on screen. Finished packs pile up as one stack on the shelf.
 - Home screen widget showing the loaded roll, frames left on the dot matrix, and a button into the camera.
+- Settings (grip, above SHELF): realistic roll mode (door locked until the roll is done), new camera mode (no scuffs, whole stickers), and a save folder of your choice.
+- First-run intro manual, reopenable from Settings.
 - Red dot-matrix display for warnings (shutter locked, low film, steady, BW, low battery).
 - Procedural sounds, no audio assets.
 
@@ -56,6 +58,7 @@ Screenshot tests (Robolectric) render the views to `app/build/shots`:
 | `CameraFrontView.kt` | Front of the camera for selfies, with the convex mirror. |
 | `InstantPrintView.kt` | Instant print ejecting and developing. |
 | `ConanWidget.kt` | Home screen widget. |
+| `Settings.kt`, `SettingsView.kt`, `IntroView.kt` | Options store, settings card, first-run manual. |
 | `Canister.kt` | Pseudo-3D film canister rendering. |
 | `DotMatrix.kt` | 9x9 red dot-matrix display. |
 | `Sfx.kt` | Generated sound effects. |

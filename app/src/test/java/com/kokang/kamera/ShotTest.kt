@@ -29,6 +29,29 @@ class ShotTest {
     }
 
     @Test
+    fun settingsAndIntro() {
+        val ctx = RuntimeEnvironment.getApplication()
+        Settings.init(ctx)
+        val st = CamState(ctx)
+        st.load(Films.all[2]); st.frames = 3; st.cocked = true
+        val body = CameraBodyView(ctx).also { it.st = st }
+        shot(body, "body_used")
+        Settings.newCamera = true
+        body.refreshLook()
+        shot(body, "body_new")
+        val front = CameraFrontView(ctx).also { it.st = st }
+        shot(front, "front_new")
+        val sv = SettingsView(ctx)
+        shot(sv, "settings_new")
+        Settings.newCamera = false; Settings.realisticRoll = false
+        shot(sv, "settings_free", 1920, 1080)
+        Settings.realisticRoll = true
+        val intro = IntroView(ctx)
+        for (i in 0..5) { intro.page = i; shot(intro, "intro_$i") }
+        shot(intro, "intro_169", 1920, 1080)
+    }
+
+    @Test
     fun views() {
         val ctx = RuntimeEnvironment.getApplication()
         val st = CamState(ctx)

@@ -56,7 +56,11 @@ object Rolls {
     fun delete(ctx: Context, r: Roll) {
         val ex = File(r.dir, "exported.txt")
         if (ex.exists()) ex.readLines().filter { it.isNotBlank() }.forEach {
-            try { ctx.contentResolver.delete(android.net.Uri.parse(it), null, null) } catch (_: Exception) {}
+            try {
+                val u = android.net.Uri.parse(it)
+                if (android.provider.DocumentsContract.isDocumentUri(ctx, u)) android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, u)
+                else ctx.contentResolver.delete(u, null, null)
+            } catch (_: Exception) {}
         }
         r.dir.deleteRecursively()
     }

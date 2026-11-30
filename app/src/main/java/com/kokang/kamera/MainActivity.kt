@@ -45,7 +45,7 @@ import com.kokang.kamera.CameraBodyView.Alert
 import java.io.File
 import java.util.concurrent.Executors
 
-class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.Listener, ShelfView.Listener, CameraFrontView.Listener {
+class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.Listener, ShelfView.Listener, CameraFrontView.Listener, SettingsView.Listener {
 
     private lateinit var st: CamState
     private lateinit var root: FrameLayout
@@ -57,6 +57,19 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
     private lateinit var sfx: Sfx
     private lateinit var front: CameraFrontView
     private lateinit var printView: InstantPrintView
+    private lateinit var settingsView: SettingsView
+    private lateinit var intro: IntroView
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                releaseFolder()
+                Settings.saveTree = uri
+                toast("Photos will be saved to " + Settings.saveLabel())
+            } catch (_: Exception) { toast("That folder cannot be used. Pick another one.") }
+            settingsView.invalidate()
+        }
+    }
     private var provider: ProcessCameraProvider? = null
     private var selfie = false
     private var flipping = false
@@ -78,6 +91,7 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+        Settings.init(this)
         st = CamState(this)
         Rolls.migrate(this, st)
         sfx = Sfx(this)
@@ -121,7 +135,12 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         root.addView(shelf, FrameLayout.LayoutParams(-1, -1))
         printView = InstantPrintView(this)
         root.addView(printView, FrameLayout.LayoutParams(-1, -1))
+        settingsView = SettingsView(this).also { it.listener = this; it.visibility = View.GONE }
+        root.addView(settingsView, FrameLayout.LayoutParams(-1, -1))
+        intro = IntroView(this).also { v -> v.visibility = View.GONE; v.onDone = { closeIntro() } }
+        root.addView(intro, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        if (!Settings.introSeen) { intro.page = 0; intro.visibility = View.VISIBLE }
 
         body.onVfLayout = { r ->
             for (v in listOf(preview, vfOverlay)) {
@@ -135,6 +154,8 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
+                    intro.visibility == View.VISIBLE -> closeIntro()
+                    settingsView.visibility == View.VISIBLE -> onSettingsClose()
                     printView.visibility == View.VISIBLE -> printView.dismiss()
                     gallery != null -> hideGallery()
                     selfie -> onTurnBack()
@@ -161,6 +182,28 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         else askCamera.launch(Manifest.permission.CAMERA)
 
     }
+
+    // ------------------------------------------------------------------ settings + intro
+
+    override fun onSettings() {
+        settingsView.alpha = 0f; settingsView.visibility = View.VISIBLE
+        settingsView.animate().alpha(1f).setDuration(160).start()
+        sfx.play("tick", 0.5f)
+    }
+
+    override fun onSettingsClose() { settingsView.visibility = View.GONE; sfx.play("tick", 0.5f) }
+    override fun onChooseFolder() { try { pickFolder.launch(null) } catch (_: Exception) { toast("No folder picker on this phone.") } }
+
+    override fun onDefaultFolder() { releaseFolder(); Settings.saveTree = null; toast("Back to Pictures/Conan35") }
+
+    private fun releaseFolder() {
+        Settings.saveTree?.let { try { contentResolver.releasePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Exception) {} }
+    }
+
+    override fun onShowIntro() { intro.page = 0; intro.visibility = View.VISIBLE }
+    override fun onSettingChanged() { body.refreshLook(); front.invalidate(); sfx.play("tick", 0.4f) }
+
+    private fun closeIntro() { Settings.introSeen = true; intro.visibility = View.GONE }
 
     private fun toast(s: String) = android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show()
 
@@ -402,6 +445,7 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
 
     override fun onLatchAttempt(): Boolean {
         val f = st.film
+        if (!Settings.realisticRoll) return true      // free mode: pull the roll out whenever you like
         if (f != null && !st.rewound) {
             sfx.play("tick", 0.5f)
             if (st.frames < f.frames) body.alert(Alert.LOCK, f.frames - st.frames) else body.alert(Alert.REWIND)
@@ -427,6 +471,7 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
                 Rolls.dir(this, id).deleteRecursively()
                 back.note = "Roll removed with no exposures."
             } else {
+                if (shots < f.frames) back.note = "Roll taken out early after $shots of ${f.frames}."
                 val roll = Rolls.create(this, id, f, shots)
                 if (f.instant) { roll.developed = true; roll.save() }
                 showShelf(roll.id)
