@@ -36,7 +36,7 @@ class IntroView(ctx: Context) : View(ctx) {
             "FLASH and DATE are the two switches on the left. The dot matrix shows frames left.")),
         Page("Loading and finishing a roll", "the back door", listOf(
             "Pull the OPEN latch down to open the back door and pick a film.",
-            "Press LOAD THIS ROLL. Rolls hold 4 to 12 frames, so choose with care.",
+            "Pick a grain level too (LOW is the default), then press LOAD THIS ROLL. Rolls hold 4 to 12 frames, so choose with care.",
             "When the roll is full, turn the rewind crank clockwise until it stops.",
             "Open the latch again. The finished roll goes to the shelf.")),
         Page("The shelf and the lab", "get your photos", listOf(
@@ -46,12 +46,12 @@ class IntroView(ctx: Context) : View(ctx) {
         Page("Selfie and instant film", "two extras", listOf(
             "SELFIE turns the camera around. Wind first, then use the shutter on the front.",
             "There is no screen. Check yourself in the tiny convex mirror.",
-            "INSTANT swaps in a second back with instant film. Prints slide out and stack on the shelf.")),
+            "INSTANT swaps in a second back with instant film. There is no frame limit, and each print lands on the shelf once it has developed.")),
         Page("Widget and settings", "last page", listOf(
             "Add the Conan widget to your home screen to see the roll and the frames left.",
             "SETTINGS sits on the grip, above SHELF.",
             "There you can unlock the back door, switch to a brand-new camera body, and pick the folder for your photos.",
-            "SHOW INTRO in Settings brings this guide back.")))
+            "SHOW TUTORIAL in Settings brings this guide back.")))
 
     private var u = 10f
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)

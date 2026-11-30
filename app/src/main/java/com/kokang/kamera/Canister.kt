@@ -162,7 +162,7 @@ object Canister {
         tp.textSize = minOf(inner * 0.16f, lh * 0.14f)
         c.drawText(words.drop(1).joinToString(" ").uppercase(), (l + r) / 2, lt + lh * 0.63f, tp)
         tp.color = Color.WHITE; tp.textSize = minOf(inner * 0.12f, lh * 0.13f)
-        c.drawText("${f.frames} EXP", (l + r) / 2, lb - lh * 0.05f, tp)
+        c.drawText(if (f.instant) "INSTANT" else "${f.frames} EXP", (l + r) / 2, lb - lh * 0.05f, tp)
         // glossy edge
         sp.color = 0x30FFFFFF
         c.drawRect(l, t, l + pw * 0.04f, b, sp)

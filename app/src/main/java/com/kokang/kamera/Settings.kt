@@ -24,6 +24,14 @@ object Settings {
         get() = p?.getBoolean("newCamera", false) ?: false
         set(v) { p?.edit()?.putBoolean("newCamera", v)?.apply() }
 
+    /** Grain level picked at the film shelf: 0 none, 1 low (default), 2 medium, 3 high. */
+    var grain: Int
+        get() = p?.getInt("grain", 1) ?: 1
+        set(v) { p?.edit()?.putInt("grain", v.coerceIn(0, 3))?.apply() }
+
+    val grainMul = floatArrayOf(0f, 0.45f, 1f, 1.7f)
+    val grainName = arrayOf("NONE", "LOW", "MED", "HIGH")
+
     var introSeen: Boolean
         get() = p?.getBoolean("introSeen", false) ?: false
         set(v) { p?.edit()?.putBoolean("introSeen", v)?.apply() }

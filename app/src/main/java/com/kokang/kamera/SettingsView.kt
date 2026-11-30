@@ -51,7 +51,7 @@ class SettingsView(ctx: Context) : View(ctx) {
         for (i in 0..1) sw[i].set(card.right - 26 * u, rowTop[i] + 2 * u, card.right - 6 * u, rowTop[i] + 10 * u)
         btnChoose.set(card.right - 52 * u, rowTop[2] + 10.5f * u, card.right - 28 * u, rowTop[2] + 18.5f * u)
         btnDefault.set(card.right - 26 * u, rowTop[2] + 10.5f * u, card.right - 6 * u, rowTop[2] + 18.5f * u)
-        btnIntro.set(card.right - 44 * u, card.top + 2.5f * u, card.right - 14.5f * u, card.top + 10.5f * u)
+        btnIntro.set(card.right - 49 * u, card.top + 2.5f * u, card.right - 14.5f * u, card.top + 10.5f * u)
     }
 
     private fun t(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, tf: Typeface = Typeface.DEFAULT, al: Paint.Align = Paint.Align.LEFT) {
@@ -143,7 +143,7 @@ class SettingsView(ctx: Context) : View(ctx) {
         button(c, btnDefault, "DEFAULT", 0xFFCFCABB.toInt(), 0xFF2A2927.toInt())
 
         // intro
-        button(c, btnIntro, "SHOW INTRO", 0xFF3C3B38.toInt(), 0xFFE8D9A8.toInt(), 2.9f)
+        button(c, btnIntro, "SHOW TUTORIAL", 0xFF3C3B38.toInt(), 0xFFE8D9A8.toInt(), 2.9f)
         t(c, "Conan AF-35  v" + version(), card.right - 6 * u, card.bottom - 4 * u, 2.6f * u, 0xFF8A8678.toInt(), Typeface.DEFAULT, Paint.Align.RIGHT)
     }
 

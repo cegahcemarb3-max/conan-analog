@@ -130,7 +130,7 @@ class ConanWidget : AppWidgetProvider() {
             // dot matrix: frames left
             val mat = RectF(19f * u, 17f * u, 29.5f * u, 27.5f * u)
             val grid = when {
-                f == null -> DotMatrix.text("--")
+                f == null || f.instant -> DotMatrix.text("--")
                 st.rewound -> DotMatrix.text("OP")
                 st.remaining <= 0 -> DotMatrix.text("RW")
                 else -> DotMatrix.text(st.remaining.toString())
@@ -166,7 +166,7 @@ class ConanWidget : AppWidgetProvider() {
                 tp.color = f.c1 or (0xFF shl 24); tp.textAlign = Paint.Align.CENTER
                 val bx = fl.right - 3.75f * u
                 tp.textSize = 2.3f * u; c.drawText(f.iso.toString(), bx, fl.top + 4.6f * u, tp)
-                tp.textSize = 1.4f * u; c.drawText("${f.frames} EXP", bx, fl.top + 7f * u, tp)
+                tp.textSize = 1.2f * u; c.drawText(if (f.instant) "INSTANT" else "${f.frames} EXP", bx, fl.top + 7f * u, tp)
                 tp.textAlign = Paint.Align.LEFT
             }
             c.restore()
@@ -178,6 +178,7 @@ class ConanWidget : AppWidgetProvider() {
             tp.typeface = Typeface.create("casual", Typeface.NORMAL); tp.textSize = 2.5f * u; tp.color = 0xFF1E3A8A.toInt()
             val note = when {
                 f == null -> "open the back, load a roll"
+                f.instant -> "instant, no frame limit"
                 st.rewound -> "all done, open the door"
                 st.remaining <= 0 -> "roll finished, rewind it!"
                 st.remaining == 1 -> "1 frame left"

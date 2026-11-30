@@ -14,6 +14,7 @@ class CamState(ctx: Context) {
     var rewinding: Boolean = false
     var rewound: Boolean = false
     var rollId: Long = 0L
+    var grain: Int = 1               // grain level of the loaded roll (see Settings.grainMul)
     var flash: Boolean = p.getBoolean("flash", false)
     var date: Boolean = p.getBoolean("date", true)
 
@@ -33,6 +34,9 @@ class CamState(ctx: Context) {
         filmId = p.getString(k("film"), null); frames = p.getInt(k("frames"), 0)
         cocked = p.getBoolean(k("cocked"), false); rewinding = p.getBoolean(k("rewinding"), false)
         rewound = p.getBoolean(k("rewound"), false); rollId = p.getLong(k("roll"), 0L)
+        grain = p.getInt(k("grain"), 2)
+        // instant packs have no frame limit and nothing to rewind
+        if (Films.byId(filmId)?.instant == true) { rewound = false; rewinding = false }
     }
 
     /** Park the current back and bring in the other one. */
@@ -61,7 +65,7 @@ class CamState(ctx: Context) {
 
     fun save() {
         p.edit().putString(k("film"), filmId).putInt(k("frames"), frames).putBoolean(k("cocked"), cocked)
-            .putBoolean(k("rewinding"), rewinding).putBoolean(k("rewound"), rewound).putLong(k("roll"), rollId)
+            .putBoolean(k("rewinding"), rewinding).putBoolean(k("rewound"), rewound).putLong(k("roll"), rollId).putInt(k("grain"), grain)
             .putBoolean("flash", flash).putBoolean("date", date).putBoolean("instantMode", instantMode).apply()
     }
 }

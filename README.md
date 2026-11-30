@@ -21,8 +21,9 @@ A debug-signed test build is available on the [Releases page](https://github.com
 - 3D roll shelf inside the camera back, plus a wooden shelf where you name, develop, view or delete rolls.
 - Film look engine in pure Kotlin: tone curves, split toning, halation, grain, vignette, light leaks, barrel distortion.
 - Selfie mode: once the camera is wound, turn it around to the front and frame yourself in the tiny convex mirror next to the lens (fed by the front camera). After one shot it turns back.
+- Grain level (none, low, medium, high; low by default) is picked together with the film.
 - INSTANT button swaps in an instant back without finishing the 35mm roll; each back keeps its own roll.
-- Instant film (Instaks Mini and Wide) in one picker slot: each shot comes out of the camera as a white-framed print that develops on screen. Finished packs pile up as one stack on the shelf.
+- Instant film (Instaks Mini and Wide) in one picker slot: no frame limit. Each shot comes out as a white-framed print that develops on screen and then goes straight to the shelf, where packs pile up as one stack.
 - Home screen widget showing the loaded roll, frames left on the dot matrix, and a button into the camera.
 - Settings (grip, above SHELF): realistic roll mode (door locked until the roll is done), new camera mode (no scuffs, whole stickers), and a save folder of your choice.
 - First-run intro manual, reopenable from Settings.

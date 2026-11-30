@@ -15,6 +15,7 @@ class Roll(val dir: File) {
     var shots = 0
     var developed = false
     var ejectedAt = 0L
+    var grain = 2
 
     private val meta get() = File(dir, "meta.properties")
     val hasMeta get() = meta.exists()
@@ -32,13 +33,14 @@ class Roll(val dir: File) {
         shots = p.getProperty("shots", "0").toIntOrNull() ?: 0
         developed = p.getProperty("developed", "false") == "true"
         ejectedAt = p.getProperty("ejected", "0").toLongOrNull() ?: 0L
+        grain = p.getProperty("grain", "2").toIntOrNull() ?: 2
         return this
     }
 
     fun save() {
         val p = Properties()
         p.setProperty("film", filmId); p.setProperty("name", name); p.setProperty("shots", shots.toString())
-        p.setProperty("developed", developed.toString()); p.setProperty("ejected", ejectedAt.toString())
+        p.setProperty("developed", developed.toString()); p.setProperty("ejected", ejectedAt.toString()); p.setProperty("grain", grain.toString())
         dir.mkdirs()
         meta.writer(Charsets.UTF_8).use { p.store(it, null) }
     }
@@ -65,9 +67,9 @@ object Rolls {
         r.dir.deleteRecursively()
     }
 
-    fun create(ctx: Context, id: Long, film: Film, shots: Int): Roll {
+    fun create(ctx: Context, id: Long, film: Film, shots: Int, grain: Int = 2): Roll {
         val r = Roll(dir(ctx, id))
-        r.filmId = film.id; r.shots = shots; r.developed = false; r.ejectedAt = System.currentTimeMillis()
+        r.filmId = film.id; r.shots = shots; r.grain = grain; r.developed = false; r.ejectedAt = System.currentTimeMillis()
         r.name = film.name + "  " + SimpleDateFormat("d MMM", Locale.US).format(Date(r.ejectedAt))
         r.save()
         return r

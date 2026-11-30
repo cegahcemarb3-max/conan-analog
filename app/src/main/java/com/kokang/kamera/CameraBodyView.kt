@@ -117,7 +117,7 @@ class CameraBodyView(ctx: Context) : View(ctx) {
 
     /** Shows a symbol (or symbol + number/code, alternating) on the dot matrix for a couple of seconds. */
     fun alert(a: Alert, num: Int = -1) {
-        val n = DotMatrix.text(if (num >= 0) num.coerceAtMost(99).toString() else "")
+        val n = DotMatrix.text(if (num >= 0) num.coerceAtMost(99).toString() else "")   // -1: blank, -2: no limit
         alertSeq = when (a) {
             Alert.WIND -> listOf(DotMatrix.icon("wind"))
             Alert.LOCK -> listOf(DotMatrix.icon("lock"), n)
@@ -126,8 +126,8 @@ class CameraBodyView(ctx: Context) : View(ctx) {
             Alert.OPEN -> listOf(DotMatrix.icon("down"), DotMatrix.text("OP"))
             Alert.OK -> listOf(DotMatrix.text("OK"))
             Alert.ERR -> listOf(DotMatrix.icon("warn"), DotMatrix.text("ER"))
-            Alert.LOADED -> listOf(DotMatrix.icon("film"), n)
-            Alert.INST -> listOf(DotMatrix.text("IN"), DotMatrix.icon("film"), if (num >= 0) n else DotMatrix.text("NO"))
+            Alert.LOADED -> listOf(DotMatrix.icon("film"), if (num >= 0) n else DotMatrix.text("--"))
+            Alert.INST -> listOf(DotMatrix.text("IN"), DotMatrix.icon("film"), if (num >= 0) n else if (num == -2) DotMatrix.text("--") else DotMatrix.text("NO"))
             Alert.FILM -> listOf(DotMatrix.text("35"), DotMatrix.icon("film"), if (num >= 0) n else DotMatrix.text("NO"))
         }
         alertUntil = System.currentTimeMillis() + 2800
@@ -158,8 +158,8 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         selfBtn.set(grip.left + 3.5f * u, grip.top + 4.5f * u, grip.centerX() - 0.8f * u, grip.top + 12.5f * u)
         instBtn.set(grip.centerX() + 0.8f * u, grip.top + 4.5f * u, grip.right - 3.5f * u, grip.top + 12.5f * u)
         memo.set(window.right + 5 * u, door.top + 3.2f * u, window.right + 37 * u, door.top + 14.5f * u)
-        flashSw.set(8 * u, 25 * u, 26 * u, 33 * u)
-        dateSw.set(8 * u, 46 * u, 26 * u, 54 * u)
+        flashSw.set(5 * u, 25 * u, 23 * u, 33 * u)
+        dateSw.set(29 * u, 25 * u, 47 * u, 33 * u)
         crX = 17 * u; crY = 78 * u; crR = 12 * u
         mat.set(vfHouse.left - 15 * u, 3 * u, vfHouse.left - 4 * u, 14 * u)
         val d = (cnR * 2).toInt().coerceAtLeast(8)
@@ -262,7 +262,7 @@ class CameraBodyView(ctx: Context) : View(ctx) {
             val f = s.film
             if (f == null) { items.add(DotMatrix.icon("film")); items.add(DotMatrix.text("NO")) }
             else {
-                val left = f.frames - s.frames
+                val left = if (f.instant) 999 else f.frames - s.frames
                 if (s.rewound) { items.add(DotMatrix.icon("down")); items.add(DotMatrix.text("OP")) }
                 else if (left <= 0) { items.add(DotMatrix.icon("cw")); items.add(DotMatrix.text("RW")) }
                 else if (left <= 3) { items.add(DotMatrix.icon("warn")); items.add(DotMatrix.text(left.toString())) }
@@ -406,7 +406,7 @@ class CameraBodyView(ctx: Context) : View(ctx) {
             text(f.name, fl.left + 1.2f * u, fl.top + 8.2f * u, ns, ink, Typeface.DEFAULT_BOLD)
             val bx = fl.right - 4.25f * u
             text(f.iso.toString(), bx, fl.top + 5.6f * u, 2.6f * u, f.c1 or (0xFF shl 24), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
-            text("${f.frames} EXP", bx, fl.top + 8.4f * u, 1.6f * u, f.c1 or (0xFF shl 24), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
+            text(if (f.instant) "INSTANT" else "${f.frames} EXP", bx, fl.top + 8.4f * u, if (f.instant) 1.2f * u else 1.6f * u, f.c1 or (0xFF shl 24), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
             // torn cardboard edge on the left
             p.color = 0xFFB9A27A.toInt()
             path.reset(); path.moveTo(fl.left, fl.top)

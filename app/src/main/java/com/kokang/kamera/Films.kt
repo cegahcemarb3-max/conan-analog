@@ -167,7 +167,7 @@ object Films {
             formatNote = "Square 1:1, light leaks included"),
 
         // ------------------------------------------------ instant (one picker slot, two sizes)
-        Film("instamini", "Pujifilem", "Instaks Mini", 800, "Instant film", 10,
+        Film("instamini", "Pujifilem", "Instaks Mini", 800, "Instant film", 999,
             "Pocket-size instant prints. Bright and airy, soft contrast, highlights that blow out easily, cool cyan shadows.",
             "Parties, friends, the fridge door",
             0xF4F1EA, 0xE84C8B, 0x2A2A2A,
@@ -175,7 +175,7 @@ object Films {
             lift = 18, white = 244, shTint = 0x3E6A70, hiTint = 0xF6F2E6, grain = 14, grainSize = 0.9f,
             ratio = 46f / 62f, vignette = 28, edgeSoft = 18, baseSoft = 12,
             formatNote = "Instant mini, 46 x 62 mm image on a white card", instant = true, variant = "MINI"),
-        Film("instawide", "Pujifilem", "Instaks Wide", 800, "Instant film", 10,
+        Film("instawide", "Pujifilem", "Instaks Wide", 800, "Instant film", 999,
             "The big instant print. Same airy colour as the mini, room for groups and landscapes.",
             "Group shots, trips, wide scenes",
             0xF4F1EA, 0x2E8BC9, 0x2A2A2A,

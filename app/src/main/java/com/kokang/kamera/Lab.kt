@@ -26,11 +26,14 @@ import kotlin.math.max
  */
 object Lab {
 
-    fun rawFile(ctx: Context, rollId: Long, frame: Int, date: Boolean) =
-        File(File(Rolls.dir(ctx, rollId), "raw").apply { mkdirs() }, String.format(Locale.US, "%02d_d%d.jpg", frame, if (date) 1 else 0))
+    fun rawFile(ctx: Context, rollId: Long, frame: Int, date: Boolean, pad: Int = 2) =
+        File(File(Rolls.dir(ctx, rollId), "raw").apply { mkdirs() }, String.format(Locale.US, "%0${pad}d_d%d.jpg", frame, if (date) 1 else 0))
+
+    /** The film's own grain scaled by the level picked at the shelf. */
+    private fun grained(film: Film, level: Int) = film.copy(grain = (film.grain * Settings.grainMul[level.coerceIn(0, 3)]).toInt())
 
     fun develop(ctx: Context, roll: Roll, onProgress: (Int, Int) -> Unit, onDone: (Int) -> Unit) {
-        val film = roll.film ?: Films.all[0]
+        val film = grained(roll.film ?: Films.all[0], roll.grain)
         val rollId = roll.id
         val main = Handler(Looper.getMainLooper())
         Thread {
@@ -89,7 +92,8 @@ object Lab {
      * Instant film: one frame is developed right after it is taken and framed in a white card.
      * Calls back on the main thread with the finished print (or null on failure).
      */
-    fun developInstant(ctx: Context, rollId: Long, raw: File, film: Film, onDone: (File?) -> Unit) {
+    fun developInstant(ctx: Context, rollId: Long, raw: File, film0: Film, grain: Int, onDone: (File?) -> Unit) {
+        val film = grained(film0, grain)
         val main = Handler(Looper.getMainLooper())
         Thread {
             var out: File? = null
@@ -103,11 +107,17 @@ object Lab {
                 if (raw.name.contains("_d1")) dateStamp(bmp, raw.lastModified(), false)
                 val card = instantCard(bmp, film)
                 bmp.recycle()
-                val roll = Roll(Rolls.dir(ctx, rollId))
-                val f = File(roll.printsDir, raw.name.substring(0, 2) + ".jpg")
-                FileOutputStream(f).use { card.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-                card.recycle()
-                export(ctx, roll, f, "Instant_${rollId}_${f.name}")
+                val f: File
+                synchronized(instantLock) {
+                    // the pack shows up on the shelf with its first print and grows with every shot
+                    var roll = Roll(Rolls.dir(ctx, rollId))
+                    if (!roll.hasMeta) roll = Rolls.create(ctx, rollId, film0, 0, grain) else roll.load()
+                    f = File(roll.printsDir, raw.name.substringBefore('_') + ".jpg")
+                    FileOutputStream(f).use { card.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                    card.recycle()
+                    export(ctx, roll, f, "Instant_${rollId}_${f.name}")
+                    roll.shots = roll.prints().size; roll.developed = true; roll.save()
+                }
                 raw.delete()
                 out = f
             } catch (e: Throwable) { e.printStackTrace() }
@@ -187,6 +197,8 @@ object Lab {
         val txt = SimpleDateFormat("''yy MM dd", Locale.US).format(Date(time))
         c.drawText(txt, b.width - s * 1.6f, b.height - s * 1.4f, p)
     }
+
+    private val instantLock = Any()
 
     private fun export(ctx: Context, roll: Roll, f: File, name: String) {
         val display = "Conan35_$name"

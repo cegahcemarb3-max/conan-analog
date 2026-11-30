@@ -34,6 +34,9 @@ class BackDoorView(ctx: Context) : View(ctx) {
     var devDone = 0
     var devTotal = 0
     var note: String? = null
+    /** Grain level for the next roll: 0 none, 1 low, 2 medium, 3 high. */
+    var grain = Settings.grain
+    private val btnG = Array(4) { RectF() }
 
     private var u = 10f
     private var rot = 0.6f
@@ -65,6 +68,9 @@ class BackDoorView(ctx: Context) : View(ctx) {
         btnPrev.set(card.left + 3 * u, card.bottom - 16 * u, card.left + 17 * u, card.bottom - 4 * u)
         btnNext.set(card.right - 17 * u, card.bottom - 16 * u, card.right - 3 * u, card.bottom - 4 * u)
         btnLoad.set(btnPrev.right + 3 * u, card.bottom - 16 * u, btnNext.left - 3 * u, card.bottom - 4 * u)
+        val gx0 = canArea.right + 3 * u + 13 * u
+        val gw = (card.right - 4 * u - gx0) / 4f
+        for (k in 0..3) btnG[k].set(gx0 + k * gw + 0.4f * u, btnLoad.top - 9.5f * u, gx0 + (k + 1) * gw - 0.4f * u, btnLoad.top - 3f * u)
         btnV0.set(canArea.left + 3 * u, canArea.bottom - 4 * u, canArea.centerX() - 0.5f * u, canArea.bottom + 3 * u)
         btnV1.set(canArea.centerX() + 0.5f * u, canArea.bottom - 4 * u, canArea.right - 3 * u, canArea.bottom + 3 * u)
     }
@@ -167,7 +173,7 @@ class BackDoorView(ctx: Context) : View(ctx) {
         ty = tape(c, f.formatNote, tx, ty + 2 * u, tw)
         ty = para(c, "good for: ${f.bestFor.lowercase()}", tx, ty + 1.2f * u, tw, 3f * u, 0xFF1E3A8A.toInt(), hand)
         // exposure count, scribbled and circled in marker
-        val badge = "${f.frames} shots"
+        val badge = if (f.instant) "no limit" else "${f.frames} shots"
         tp.typeface = hand; tp.textSize = 4f * u
         val bw = tp.measureText(badge)
         t(c, badge, tx + 2 * u, ty + 6.4f * u, 4f * u, 0xFFC8351F.toInt(), hand)
@@ -175,6 +181,13 @@ class BackDoorView(ctx: Context) : View(ctx) {
         c.save(); c.rotate(-3f, tx + bw / 2, ty + 5 * u)
         c.drawOval(tx, ty + 1.6f * u, tx + bw + 4 * u, ty + 8.6f * u, p)
         c.restore(); p.style = Paint.Style.FILL
+
+        // grain level, chosen together with the film
+        t(c, "GRAIN", canArea.right + 3 * u, btnG[0].centerY() + 1.2f * u, 3f * u, 0xFF7A4B2A.toInt(), Typeface.DEFAULT_BOLD)
+        for (k in 0..3) {
+            val on = k == grain
+            button(c, btnG[k], Settings.grainName[k], if (on) 0xFF1F1B14.toInt() else 0xFFD9CDB2.toInt(), if (on) 0xFFFFE9A8.toInt() else 0xFF5E5646.toInt(), 2.5f)
+        }
 
         button(c, btnPrev, "◀", 0xFFD9CDB2.toInt(), 0xFF1F1B14.toInt(), 4.5f)
         button(c, btnNext, "▶", 0xFFD9CDB2.toInt(), 0xFF1F1B14.toInt(), 4.5f)
@@ -248,6 +261,10 @@ class BackDoorView(ctx: Context) : View(ctx) {
                     btnLab.contains(x, y) -> 5
                     slots[index].size > 1 && btnV0.contains(x, y) -> 7
                     slots[index].size > 1 && btnV1.contains(x, y) -> 8
+                    btnG[0].contains(x, y) -> 11
+                    btnG[1].contains(x, y) -> 12
+                    btnG[2].contains(x, y) -> 13
+                    btnG[3].contains(x, y) -> 14
                     canArea.contains(x, y) -> 6
                     else -> 0
                 }
@@ -269,6 +286,7 @@ class BackDoorView(ctx: Context) : View(ctx) {
                     4 -> if (btnClose.contains(x, y)) listener?.onCloseDoor()
                     5 -> if (btnLab.contains(x, y)) listener?.onLab()
                     6 -> spinning = true
+                    in 11..14 -> if (btnG[target - 11].contains(x, y)) { grain = target - 11; Settings.grain = grain }
                 }
                 if (abs(x - lastX) >= 0f) invalidate()
                 target = 0

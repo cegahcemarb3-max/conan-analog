@@ -75,7 +75,7 @@ class InstantPrintView(ctx: Context) : View(ctx) {
         val side = (if (wide) 4.5f else 4f) * k; val tm = 6.5f * k; val bm = 17.5f * k
         if (natural) img.set(card.left + side, card.top + tm, card.right - side, card.bottom - bm)
         else img.set(card.left + tm, card.top + side, card.right - bm, card.bottom - side)
-        if (b != null) c.drawBitmap(b, null, card, p)
+        if (b != null) { p.alpha = 255; c.drawBitmap(b, null, card, p) }
         else { p.color = 0xFFF4F1EA.toInt(); c.drawRect(card, p) }
         // undeveloped emulsion: murky blue-grey that clears as the picture comes up
         val cover = (1f - dev) * (1f - dev)
@@ -86,7 +86,7 @@ class InstantPrintView(ctx: Context) : View(ctx) {
         if (slide >= 1f) {
             p.color = 0xFFF2E6C4.toInt(); p.textSize = H * 0.032f; p.textAlign = Paint.Align.CENTER
             p.typeface = Typeface.create("casual", Typeface.NORMAL)
-            c.drawText(if (b == null || dev < 1f) "developing... tap to put it on the shelf" else "tap to put it on the shelf", W / 2, H * 0.965f, p)
+            c.drawText(if (b == null || dev < 1f) "developing... it goes to the shelf by itself, tap to hide" else "it is on the shelf now, tap to close", W / 2, H * 0.965f, p)
         }
     }
 

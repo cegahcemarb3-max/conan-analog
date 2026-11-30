@@ -319,7 +319,6 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         val ic = imageCapture ?: return
         st.cocked = false
         st.frames += 1
-        if (f.instant && st.frames >= f.frames) st.rewound = true      // empty pack: nothing to rewind
         st.save()
         widget()
         sfx.play("shutter")
@@ -329,13 +328,14 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         val wasSelfie = selfie
         // the selfie "flash" is the screen itself lighting up your face
         ic.flashMode = if (st.flash && !selfie) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
-        val file = Lab.rawFile(this, rollId, frame, st.date)
+        val file = Lab.rawFile(this, rollId, frame, st.date, if (f.instant) 3 else 2)
+        val grain = st.grain
         if (f.instant && !wasSelfie) { sfx.play("whirr", 0.7f); printView.eject(f) }
         ic.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(), io, object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(r: ImageCapture.OutputFileResults) {
                 body.post {
                     if (wasSelfie) flip(false) { if (f.instant) { sfx.play("whirr", 0.7f); printView.eject(f) } }
-                    if (f.instant) Lab.developInstant(this@MainActivity, rollId, file, f) { out -> printView.develop(out) }
+                    if (f.instant) Lab.developInstant(this@MainActivity, rollId, file, f, grain) { out -> printView.develop(out) }
                     if (frame >= f.frames) body.alert(if (f.instant) Alert.OPEN else Alert.REWIND)
                 }
             }
@@ -381,7 +381,7 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         if (st.rewinding || flipping || back.visibility == View.VISIBLE) { sfx.play("tick", 0.5f); return }
         st.switchMode()
         sfx.play("clunk", 0.6f)
-        body.alert(if (st.instantMode) Alert.INST else Alert.FILM, if (st.film != null) st.remaining.coerceAtLeast(0) else -1)
+        body.alert(if (st.instantMode) Alert.INST else Alert.FILM, when { st.film == null -> -1; st.film?.instant == true -> -2; else -> st.remaining.coerceAtLeast(0) })
         body.invalidate(); vfOverlay.invalidate()
         widget()
     }
@@ -420,11 +420,11 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
     override fun onRewind(deg: Float) {
         val f = st.film
         val now = System.currentTimeMillis()
-        if (f == null || st.frames < f.frames) {
+        if (f == null || f.instant || st.frames < f.frames) {
             if (now - lastNag > 2500) {
                 lastNag = now
                 sfx.play("tick", 0.5f)
-                if (f == null) body.alert(Alert.NOFILM) else body.alert(Alert.LOCK, f.frames - st.frames)
+                if (f == null) body.alert(Alert.NOFILM) else if (f.instant) body.alert(Alert.OK) else body.alert(Alert.LOCK, f.frames - st.frames)
             }
             return
         }
@@ -445,7 +445,7 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
 
     override fun onLatchAttempt(): Boolean {
         val f = st.film
-        if (!Settings.realisticRoll) return true      // free mode: pull the roll out whenever you like
+        if (!Settings.realisticRoll || f?.instant == true) return true      // free mode, and instant packs, can be pulled out whenever
         if (f != null && !st.rewound) {
             sfx.play("tick", 0.5f)
             if (st.frames < f.frames) body.alert(Alert.LOCK, f.frames - st.frames) else body.alert(Alert.REWIND)
@@ -459,12 +459,22 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         sfx.play("door")
         val f = st.film
         back.instantMode = st.instantMode
+        back.grain = Settings.grain
         back.index = back.index.coerceIn(0, back.slots.size - 1); back.variant = 0
         back.note = if (st.instantMode) "Instant back: pick a pack size, then LOAD." else "Pick a film, then LOAD THIS ROLL."
         showBack(true)
-        if (f != null) {
+        if (f != null && f.instant) {
+            // prints are already on the shelf; the pack just leaves the camera
+            val id = st.rollId
+            st.eject()
+            widget()
+            val pack = Roll(Rolls.dir(this, id))
+            if (pack.hasMeta) { back.note = "Instant pack out. Its prints are on the shelf."; showShelf(id) }
+            else { pack.dir.deleteRecursively(); back.note = "Pack removed with no prints." }
+        } else if (f != null) {
             val shots = st.frames
             val id = st.rollId
+            val grain = st.grain
             st.eject()
             widget()
             if (shots == 0) {
@@ -472,8 +482,7 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
                 back.note = "Roll removed with no exposures."
             } else {
                 if (shots < f.frames) back.note = "Roll taken out early after $shots of ${f.frames}."
-                val roll = Rolls.create(this, id, f, shots)
-                if (f.instant) { roll.developed = true; roll.save() }
+                val roll = Rolls.create(this, id, f, shots, grain)
                 showShelf(roll.id)
             }
         }
@@ -483,11 +492,12 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
     // ------------------------------------------------------------------ BackDoorView.Listener
 
     override fun onLoad(f: Film) {
+        st.grain = back.grain
         st.load(f)
         widget()
         sfx.play("door")
         showBack(false)
-        body.alert(Alert.LOADED, f.frames)
+        body.alert(Alert.LOADED, if (f.instant) -2 else f.frames)
     }
 
     override fun onCloseDoor() {

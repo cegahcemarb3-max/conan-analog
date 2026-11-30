@@ -43,7 +43,7 @@ class CameraFrontView(ctx: Context) : View(ctx) {
     private var u = 10f
     private var lensX = 0f; private var lensY = 0f; private var lensR = 0f
     private var mirX = 0f; private var mirY = 0f; private var mirR = 0f
-    private val shutter = RectF()
+    private var shX = 0f; private var shY = 0f; private var shR = 0f
     private val flashWin = RectF()
     private val vfWin = RectF()
     private val turn = RectF()
@@ -67,7 +67,8 @@ class CameraFrontView(ctx: Context) : View(ctx) {
         lensX = max(W * 0.57f, grip.right + lensR + 10 * u); lensY = 58 * u
         mirR = 6.5f * u
         mirX = lensX + lensR + 11 * u; mirY = lensY - lensR * 0.62f
-        shutter.set(W - 58 * u, 0f, W - 38 * u, 7.5f * u)
+        shR = 8f * u
+        shX = (mirX + mirR + 12 * u).coerceAtMost(W - shR - 4 * u); shY = mirY + 3 * u
         flashWin.set(W - 32 * u, 3.5f * u, W - 7 * u, 14.5f * u)
         vfWin.set(lensX - 17 * u, 5 * u, lensX - 4 * u, 13 * u)
         turn.set(W - 46 * u, 80 * u, W - 6 * u, 93 * u)
@@ -141,15 +142,16 @@ class CameraFrontView(ctx: Context) : View(ctx) {
         if (visibility == VISIBLE && isAttachedToWindow) postInvalidateDelayed(40)
     }
 
+    /** Round shutter button on the right, beside the mirror and under the flash. */
     private fun drawShutter(c: Canvas) {
-        val r = shutter
-        val dy = if (shutterDown) 1.2f * u else 0f
-        p.alpha = 255; p.shader = LinearGradient(r.left, 0f, r.right, 0f,
-            intArrayOf(0xFF8D8A82.toInt(), 0xFFFAFAF6.toInt(), 0xFFB9B6AC.toInt(), 0xFF7E7B73.toInt()), null, Shader.TileMode.CLAMP)
-        c.drawRoundRect(r.left, r.top - 4 * u + dy, r.right, r.bottom + dy, 2.5f * u, 2.5f * u, p)
-        p.shader = null
-        p.color = 0x55000000; c.drawRect(r.left - 1 * u, r.bottom + dy, r.right + 1 * u, r.bottom + dy + 0.5f * u, p)
-        text(c, "PUSH", r.centerX(), r.bottom + 4 * u, 2.4f * u, 0xFF55534B.toInt(), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
+        val dy = if (shutterDown) 0.8f * u else 0f
+        p.color = 0x55000000; c.drawCircle(shX, shY + 1f * u, shR + 1.4f * u, p)
+        p.alpha = 255; p.shader = SweepGradient(shX, shY, intArrayOf(0xFFF4F2EC.toInt(), 0xFF6A675F.toInt(), 0xFFE8E6DE.toInt(), 0xFF8A877F.toInt(), 0xFFF4F2EC.toInt()), null)
+        c.drawCircle(shX, shY, shR + 1.2f * u, p)
+        p.alpha = 255; p.shader = RadialGradient(shX - shR * 0.3f, shY - shR * 0.3f + dy, shR * 1.3f, intArrayOf(0xFFF08A78.toInt(), 0xFFD94B3A.toInt(), 0xFF8E2418.toInt()), null, Shader.TileMode.CLAMP)
+        c.drawCircle(shX, shY + dy * 0.5f, shR * 0.86f, p); p.shader = null
+        p.color = 0x66FFFFFF; c.drawCircle(shX - shR * 0.3f, shY - shR * 0.32f + dy, shR * 0.2f, p)
+        text(c, "PUSH", shX, shY + shR + 4.6f * u, 2.4f * u, 0xFF55534B.toInt(), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
     }
 
     private fun drawGrip(c: Canvas) {
@@ -303,7 +305,7 @@ class CameraFrontView(ctx: Context) : View(ctx) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 target = when {
-                    x > shutter.left - 4 * u && x < shutter.right + 4 * u && y < shutter.bottom + 8 * u -> 1
+                    hypot(x - shX, y - shY) < shR + 4 * u -> 1
                     turn.contains(x, y) -> 2
                     else -> 0
                 }
