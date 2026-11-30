@@ -6,12 +6,14 @@ import android.content.Context
 class CamState(ctx: Context) {
     private val p = ctx.getSharedPreferences("cam", Context.MODE_PRIVATE)
 
-    var filmId: String? = p.getString("film", null)
-    var frames: Int = p.getInt("frames", 0)          // jumlah frame yang sudah dijepret
-    var cocked: Boolean = p.getBoolean("cocked", false)
-    var rewinding: Boolean = p.getBoolean("rewinding", false)
-    var rewound: Boolean = p.getBoolean("rewound", false)
-    var rollId: Long = p.getLong("roll", 0L)
+    /** Instant mode swaps in a second back with its own pack; the 35mm roll waits where it was. */
+    var instantMode: Boolean = p.getBoolean("instantMode", false)
+    var filmId: String? = null
+    var frames: Int = 0              // jumlah frame yang sudah dijepret
+    var cocked: Boolean = false
+    var rewinding: Boolean = false
+    var rewound: Boolean = false
+    var rollId: Long = 0L
     var flash: Boolean = p.getBoolean("flash", false)
     var date: Boolean = p.getBoolean("date", true)
 
@@ -22,6 +24,25 @@ class CamState(ctx: Context) {
     var focused = false
     var slow = false            // shutter slower than 1/30 s
     var batteryLow = false
+
+    init { read() }
+
+    private fun k(s: String) = if (instantMode) "i_$s" else s
+
+    private fun read() {
+        filmId = p.getString(k("film"), null); frames = p.getInt(k("frames"), 0)
+        cocked = p.getBoolean(k("cocked"), false); rewinding = p.getBoolean(k("rewinding"), false)
+        rewound = p.getBoolean(k("rewound"), false); rollId = p.getLong(k("roll"), 0L)
+    }
+
+    /** Park the current back and bring in the other one. */
+    fun switchMode() {
+        save()
+        instantMode = !instantMode
+        windProgress = 0f; rewindShown = -1f; crankAngle = 0f
+        read()
+        save()
+    }
 
     val film: Film? get() = Films.byId(filmId)
     val remaining: Int get() = (film?.frames ?: 0) - frames
@@ -39,8 +60,8 @@ class CamState(ctx: Context) {
     }
 
     fun save() {
-        p.edit().putString("film", filmId).putInt("frames", frames).putBoolean("cocked", cocked)
-            .putBoolean("rewinding", rewinding).putBoolean("rewound", rewound).putLong("roll", rollId)
-            .putBoolean("flash", flash).putBoolean("date", date).apply()
+        p.edit().putString(k("film"), filmId).putInt(k("frames"), frames).putBoolean(k("cocked"), cocked)
+            .putBoolean(k("rewinding"), rewinding).putBoolean(k("rewound"), rewound).putLong(k("roll"), rollId)
+            .putBoolean("flash", flash).putBoolean("date", date).putBoolean("instantMode", instantMode).apply()
     }
 }

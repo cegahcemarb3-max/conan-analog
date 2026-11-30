@@ -52,6 +52,7 @@ class ShotTest {
         shelf.selected = shelf.rolls[9]
         shot(shelf, "shelf_stack")
         // selfie side with a fake face-ish frame in the mirror
+        st.switchMode(); shot(body, "body_instmode"); st.switchMode()
         val front = CameraFrontView(ctx).also { it.st = st }
         st.flash = true
         val fake = Bitmap.createBitmap(480, 360, Bitmap.Config.ARGB_8888)
@@ -68,7 +69,8 @@ class ShotTest {
         st.load(Films.all[17]); st.frames = 3
         shot(body, "body_instant")
         FileOutputStream(File(out, "widget.png")).use { ConanWidget.render(st, 820, 300).compress(Bitmap.CompressFormat.PNG, 100, it) }
-        st.load(Films.all[2]); st.frames = 9
+        FileOutputStream(File(out, "widget_tall.png")).use { ConanWidget.render(st, 620, 420).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        st.load(Films.all[10]); st.frames = 5
         FileOutputStream(File(out, "widget2.png")).use { ConanWidget.render(st, 820, 300).compress(Bitmap.CompressFormat.PNG, 100, it) }
         val img = Bitmap.createBitmap(460, 620, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF7A9AB8.toInt()) }
         FileOutputStream(File(out, "instant_card.png")).use { Lab.instantCard(img, Films.all[17]).compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -81,7 +83,7 @@ class ShotTest {
         shot(back, "back_6")
         back.index = 16
         shot(back, "back_169", 1920, 1080)
-        back.index = Films.slots.size - 1; back.variant = 1
+        back.instantMode = true; back.index = 0; back.variant = 1
         shot(back, "back_instant")
     }
 

@@ -26,7 +26,10 @@ class BackDoorView(ctx: Context) : View(ctx) {
     var listener: Listener? = null
     var index = 0          // picker slot
     var variant = 0        // size within the slot (instant MINI / WIDE)
-    val current: Film get() = Films.slots[index].let { it[variant.coerceIn(0, it.size - 1)] }
+    /** Instant back takes instant packs only; the film back takes everything else. */
+    var instantMode = false
+    val slots: List<List<Film>> get() = Films.slots.filter { it[0].instant == instantMode }
+    val current: Film get() = slots[index.coerceIn(0, slots.size - 1)].let { it[variant.coerceIn(0, it.size - 1)] }
     var developing = false
     var devDone = 0
     var devTotal = 0
@@ -121,7 +124,7 @@ class BackDoorView(ctx: Context) : View(ctx) {
         t(c, "PREVIEW IN FILM CHAMBER", ch.centerX(), ch.bottom + 3.4f * u, 2.2f * u, 0xFF777777.toInt(), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
 
         val f = current
-        val slot = Films.slots[index]
+        val slot = slots[index]
         // pratinjau tabung di ruang film
         c.save(); c.clipRect(ch)
         p.color = 0x99000000.toInt()
@@ -136,7 +139,7 @@ class BackDoorView(ctx: Context) : View(ctx) {
         p.color = 0xFFEFE6D2.toInt(); c.drawRoundRect(card, 3 * u, 3 * u, p)
         p.color = 0xFFD9CDB2.toInt(); c.drawRect(card.left, card.top + 9 * u, card.right, card.top + 9.4f * u, p)
         t(c, "FILM SHELF", card.left + 4 * u, card.top + 6.6f * u, 3.6f * u, 0xFF7A4B2A.toInt(), Typeface.DEFAULT_BOLD)
-        t(c, "no. ${index + 1} of ${Films.slots.size}", card.right - 4 * u, card.top + 6.6f * u, 3.2f * u, 0xFF7A4B2A.toInt(), hand, Paint.Align.RIGHT)
+        t(c, "no. ${index + 1} of ${slots.size}", card.right - 4 * u, card.top + 6.6f * u, 3.2f * u, 0xFF7A4B2A.toInt(), hand, Paint.Align.RIGHT)
 
         if (slot.size > 1) {
             Canister.draw(c, f, canArea.centerX(), canArea.centerY() - 4 * u, canArea.height() * 0.74f, rot)
@@ -243,8 +246,8 @@ class BackDoorView(ctx: Context) : View(ctx) {
                     btnLoad.contains(x, y) -> 3
                     btnClose.contains(x, y) -> 4
                     btnLab.contains(x, y) -> 5
-                    Films.slots[index].size > 1 && btnV0.contains(x, y) -> 7
-                    Films.slots[index].size > 1 && btnV1.contains(x, y) -> 8
+                    slots[index].size > 1 && btnV0.contains(x, y) -> 7
+                    slots[index].size > 1 && btnV1.contains(x, y) -> 8
                     canArea.contains(x, y) -> 6
                     else -> 0
                 }
@@ -256,7 +259,7 @@ class BackDoorView(ctx: Context) : View(ctx) {
                 lastX = x; invalidate()
             }
             MotionEvent.ACTION_UP -> {
-                val n = Films.slots.size
+                val n = slots.size
                 when (target) {
                     1 -> if (btnPrev.contains(x, y)) { index = (index + n - 1) % n; variant = 0; rot = 0.6f }
                     2 -> if (btnNext.contains(x, y)) { index = (index + 1) % n; variant = 0; rot = 0.6f }

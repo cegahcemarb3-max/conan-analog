@@ -67,8 +67,8 @@ class CameraFrontView(ctx: Context) : View(ctx) {
         lensX = max(W * 0.57f, grip.right + lensR + 10 * u); lensY = 58 * u
         mirR = 6.5f * u
         mirX = lensX + lensR + 11 * u; mirY = lensY - lensR * 0.62f
-        shutter.set(17 * u, 0f, 37 * u, 7.5f * u)
-        flashWin.set(W - 44 * u, 3.5f * u, W - 12 * u, 14.5f * u)
+        shutter.set(W - 58 * u, 0f, W - 38 * u, 7.5f * u)
+        flashWin.set(W - 32 * u, 3.5f * u, W - 7 * u, 14.5f * u)
         vfWin.set(lensX - 17 * u, 5 * u, lensX - 4 * u, 13 * u)
         turn.set(W - 46 * u, 80 * u, W - 6 * u, 93 * u)
         val d = (mirR * 2).toInt().coerceAtLeast(8)

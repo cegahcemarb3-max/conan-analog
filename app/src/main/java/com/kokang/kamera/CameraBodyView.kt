@@ -45,6 +45,8 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         fun onLab()
         /** Turn the camera around for a selfie (only allowed once wound). */
         fun onSelfie()
+        /** Swap between the 35mm back and the instant back. */
+        fun onInstantMode()
     }
 
     var st: CamState? = null
@@ -63,6 +65,8 @@ class CameraBodyView(ctx: Context) : View(ctx) {
     private val dateSw = RectF()
     private val labBtn = RectF()
     private val selfBtn = RectF()
+    private val instBtn = RectF()
+    private var instDown = false
     private val memo = RectF()
     private var selfDown = false
     private var shX = 0f; private var shY = 0f; private var shR = 0f
@@ -73,7 +77,7 @@ class CameraBodyView(ctx: Context) : View(ctx) {
     private val tp = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
-    enum class Alert { WIND, LOCK, NOFILM, REWIND, OPEN, OK, ERR, LOADED }
+    enum class Alert { WIND, LOCK, NOFILM, REWIND, OPEN, OK, ERR, LOADED, INST, FILM }
     private val mat = RectF()
     private var alertSeq: List<BooleanArray> = emptyList()
     private var alertUntil = 0L
@@ -112,6 +116,8 @@ class CameraBodyView(ctx: Context) : View(ctx) {
             Alert.OK -> listOf(DotMatrix.text("OK"))
             Alert.ERR -> listOf(DotMatrix.icon("warn"), DotMatrix.text("ER"))
             Alert.LOADED -> listOf(DotMatrix.icon("film"), n)
+            Alert.INST -> listOf(DotMatrix.text("IN"), DotMatrix.icon("film"), if (num >= 0) n else DotMatrix.text("NO"))
+            Alert.FILM -> listOf(DotMatrix.text("35"), DotMatrix.icon("film"), if (num >= 0) n else DotMatrix.text("NO"))
         }
         alertUntil = System.currentTimeMillis() + 2800
         invalidate()
@@ -137,7 +143,8 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         grip.set(W - 52 * u, 19 * u, W - 3 * u, 97 * u)
         shX = W - 27 * u; shY = 54 * u; shR = 13.5f * u
         labBtn.set(W - 47 * u, 82 * u, W - 8 * u, 92 * u)
-        selfBtn.set(grip.centerX() - 8.5f * u, grip.top + 4.5f * u, grip.centerX() + 8.5f * u, grip.top + 12.5f * u)
+        selfBtn.set(grip.left + 3.5f * u, grip.top + 4.5f * u, grip.centerX() - 0.8f * u, grip.top + 12.5f * u)
+        instBtn.set(grip.centerX() + 0.8f * u, grip.top + 4.5f * u, grip.right - 3.5f * u, grip.top + 12.5f * u)
         memo.set(window.right + 5 * u, door.top + 3.2f * u, window.right + 37 * u, door.top + 14.5f * u)
         flashSw.set(8 * u, 25 * u, 26 * u, 33 * u)
         dateSw.set(8 * u, 46 * u, 26 * u, 54 * u)
@@ -209,6 +216,7 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         drawCrank(c, s)
         drawShutter(c)
         drawSelfieButton(c, s)
+        drawInstantButton(c, s)
 
         // tombol amplop hasil cuci
         p.color = 0xFF2A2927.toInt()
@@ -270,6 +278,29 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         }
     }
 
+    private fun drawInstantButton(c: Canvas, s: CamState?) {
+        val r = instBtn
+        val on = s?.instantMode == true
+        p.color = 0xFF0E0E0E.toInt(); c.drawRoundRect(r.left - 0.6f * u, r.top - 0.6f * u, r.right + 0.6f * u, r.bottom + 0.6f * u, 2.6f * u, 2.6f * u, p)
+        val dy = if (instDown || on) 0.4f * u else 0f
+        p.alpha = 255; p.shader = LinearGradient(0f, r.top, 0f, r.bottom,
+            if (instDown || on) intArrayOf(0xFF2A2A2A.toInt(), 0xFF3A3A3A.toInt()) else intArrayOf(0xFF4C4B48.toInt(), 0xFF262524.toInt()), null, Shader.TileMode.CLAMP)
+        c.drawRoundRect(r.left, r.top + dy, r.right, r.bottom + dy, 2.2f * u, 2.2f * u, p)
+        p.shader = null
+        // amber lamp that stays lit while the instant back is in
+        val lx = r.left + 3f * u; val ly = r.centerY() + dy
+        if (on) {
+            p.alpha = 255; p.shader = RadialGradient(lx, ly, 3.4f * u, intArrayOf(0x90FFB347.toInt(), 0x00FFB347), null, Shader.TileMode.CLAMP)
+            c.drawCircle(lx, ly, 3.4f * u, p); p.shader = null
+        }
+        p.color = if (on) 0xFFFFC15A.toInt() else 0xFF5A4A30.toInt(); c.drawCircle(lx, ly, 1.2f * u, p)
+        p.color = if (on) 0xA0FFFFFF.toInt() else 0x30FFFFFF; c.drawCircle(lx - 0.35f * u, ly - 0.35f * u, 0.4f * u, p)
+        tp.typeface = Typeface.DEFAULT_BOLD; tp.textSize = 2.5f * u
+        val room = r.right - (lx + 2.2f * u) - 1f * u
+        val sz = if (tp.measureText("INSTANT") > room) 2.5f * u * room / tp.measureText("INSTANT") else 2.5f * u
+        text("INSTANT", lx + 2.2f * u, ly + sz * 0.38f, sz, if (on) 0xFFFFD58A.toInt() else 0xFFF2E6C4.toInt(), Typeface.DEFAULT_BOLD)
+    }
+
     private fun drawSelfieButton(c: Canvas, s: CamState?) {
         val r = selfBtn
         p.color = 0xFF0E0E0E.toInt(); c.drawRoundRect(r.left - 0.6f * u, r.top - 0.6f * u, r.right + 0.6f * u, r.bottom + 0.6f * u, 2.6f * u, 2.6f * u, p)
@@ -279,13 +310,16 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         c.drawRoundRect(r.left, r.top + dy, r.right, r.bottom + dy, 2.2f * u, 2.2f * u, p)
         p.shader = null
         // tiny round mirror icon
-        val mx = r.left + 3.6f * u; val my = r.centerY() + dy
+        val mx = r.left + 3f * u; val my = r.centerY() + dy
         p.alpha = 255; p.shader = RadialGradient(mx - 0.5f * u, my - 0.5f * u, 2.4f * u, intArrayOf(0xFFFFFFFF.toInt(), 0xFF9FA6AE.toInt(), 0xFF3C4148.toInt()), null, Shader.TileMode.CLAMP)
         c.drawCircle(mx, my, 1.8f * u, p); p.shader = null
         p.style = Paint.Style.STROKE; p.strokeWidth = 0.3f * u; p.color = 0xFFB9B6AC.toInt()
         c.drawCircle(mx, my, 1.9f * u, p); p.style = Paint.Style.FILL
         val ready = s?.cocked == true && s.film != null
-        text("SELFIE", r.left + 6.4f * u, my + 1f * u, 2.5f * u, if (ready) 0xFFF2E6C4.toInt() else 0xFF8C887E.toInt(), Typeface.DEFAULT_BOLD)
+        tp.typeface = Typeface.DEFAULT_BOLD; tp.textSize = 2.5f * u
+        val room = r.right - (mx + 2.6f * u) - 1f * u
+        val sz = if (tp.measureText("SELFIE") > room) 2.5f * u * room / tp.measureText("SELFIE") else 2.5f * u
+        text("SELFIE", mx + 2.6f * u, my + sz * 0.38f, sz, if (ready) 0xFFF2E6C4.toInt() else 0xFF8C887E.toInt(), Typeface.DEFAULT_BOLD)
     }
 
     private fun drawDoor(c: Canvas, s: CamState?) {
@@ -335,7 +369,7 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         p.color = 0xFF2A2927.toInt(); c.drawRect(inn, p)
         c.save(); c.clipRect(inn)
         if (f == null) {
-            text("FILM MEMO", inn.centerX(), inn.centerY() + 1f * u, 2.4f * u, 0xFF4A4844.toInt(), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
+            text(if (st?.instantMode == true) "INSTANT PACK" else "FILM MEMO", inn.centerX(), inn.centerY() + 1f * u, 2.4f * u, 0xFF4A4844.toInt(), Typeface.DEFAULT_BOLD, Paint.Align.CENTER)
         } else {
             // the cardboard flap, slightly crooked
             c.save(); c.rotate(-1.2f, inn.centerX(), inn.centerY())
@@ -859,7 +893,8 @@ class CameraBodyView(ctx: Context) : View(ctx) {
                     hypot(x - crX, y - crY) < crR + 5 * u -> 5
                     hit(latch, x, y, 4 * u) -> 6
                     hit(labBtn, x, y, 2 * u) -> 7
-                    hit(selfBtn, x, y, 2.5f * u) -> 8
+                    hit(selfBtn, x, y, 1.2f * u) -> 8
+                    hit(instBtn, x, y, 1.2f * u) -> 9
                     else -> 0
                 }
                 lastX = x; lastY = y; tickAcc = 0f
@@ -867,6 +902,7 @@ class CameraBodyView(ctx: Context) : View(ctx) {
                     1 -> windBlocked = l?.onWindAttempt() != true
                     2 -> { shutterDown = true; invalidate() }
                     8 -> { selfDown = true; performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); invalidate() }
+                    9 -> { instDown = true; performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); invalidate() }
                     6 -> {
                         latchAnim?.cancel(); latchFired = false
                         latchLimit = if (l?.onLatchAttempt() == true) 1f else 0.16f
@@ -933,6 +969,7 @@ class CameraBodyView(ctx: Context) : View(ctx) {
                     }
                     7 -> if (up) l?.onLab()
                     8 -> { selfDown = false; invalidate(); if (up && hit(selfBtn, x, y, 4 * u)) l?.onSelfie() }
+                    9 -> { instDown = false; invalidate(); if (up && hit(instBtn, x, y, 4 * u)) l?.onInstantMode() }
                 }
                 target = 0
             }

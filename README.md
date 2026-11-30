@@ -16,11 +16,12 @@ A debug-signed test build is available on the [Releases page](https://github.com
 
 - Tiny optical viewfinder only, no big preview. Autofocus with a red LED when in focus.
 - Wind lever, shutter lock, flash toggle, date back, convex-glass frame counter.
-- 12 or 18 frame rolls. Rewind and the back door stay locked until the roll is finished.
+- Short rolls of 8 or 12 frames (panoramas fewer). Rewind and the back door stay locked until the roll is finished.
 - 19 parody film stocks, including unusual formats (half frame, XPan-like pano, 6x17, 110, Holga).
 - 3D roll shelf inside the camera back, plus a wooden shelf where you name, develop, view or delete rolls.
 - Film look engine in pure Kotlin: tone curves, split toning, halation, grain, vignette, light leaks, barrel distortion.
 - Selfie mode: once the camera is wound, turn it around to the front and frame yourself in the tiny convex mirror next to the lens (fed by the front camera). After one shot it turns back.
+- INSTANT button swaps in an instant back without finishing the 35mm roll; each back keeps its own roll.
 - Instant film (Instaks Mini and Wide) in one picker slot: each shot comes out of the camera as a white-framed print that develops on screen. Finished packs pile up as one stack on the shelf.
 - Home screen widget showing the loaded roll, frames left on the dot matrix, and a button into the camera.
 - Red dot-matrix display for warnings (shutter locked, low film, steady, BW, low battery).

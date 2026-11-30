@@ -334,6 +334,15 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
         } else fire(f)
     }
 
+    override fun onInstantMode() {
+        if (st.rewinding || flipping || back.visibility == View.VISIBLE) { sfx.play("tick", 0.5f); return }
+        st.switchMode()
+        sfx.play("clunk", 0.6f)
+        body.alert(if (st.instantMode) Alert.INST else Alert.FILM, if (st.film != null) st.remaining.coerceAtLeast(0) else -1)
+        body.invalidate(); vfOverlay.invalidate()
+        widget()
+    }
+
     override fun onTurnBack() { if (selfie && !flipping) flip(false) }
 
     /** Turns the camera around: a quick flip, then the matching camera is bound. */
@@ -405,7 +414,9 @@ class MainActivity : ComponentActivity(), CameraBodyView.Listener, BackDoorView.
     override fun onLatch() {
         sfx.play("door")
         val f = st.film
-        back.note = "Pick a film, then LOAD THIS ROLL."
+        back.instantMode = st.instantMode
+        back.index = back.index.coerceIn(0, back.slots.size - 1); back.variant = 0
+        back.note = if (st.instantMode) "Instant back: pick a pack size, then LOAD." else "Pick a film, then LOAD THIS ROLL."
         showBack(true)
         if (f != null) {
             val shots = st.frames
