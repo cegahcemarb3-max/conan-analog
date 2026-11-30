@@ -158,8 +158,8 @@ class CameraBodyView(ctx: Context) : View(ctx) {
         selfBtn.set(grip.left + 3.5f * u, grip.top + 4.5f * u, grip.centerX() - 0.8f * u, grip.top + 12.5f * u)
         instBtn.set(grip.centerX() + 0.8f * u, grip.top + 4.5f * u, grip.right - 3.5f * u, grip.top + 12.5f * u)
         memo.set(window.right + 5 * u, door.top + 3.2f * u, window.right + 37 * u, door.top + 14.5f * u)
-        flashSw.set(5 * u, 25 * u, 23 * u, 33 * u)
-        dateSw.set(29 * u, 25 * u, 47 * u, 33 * u)
+        flashSw.set(5 * u, 22 * u, 23 * u, 30 * u)
+        dateSw.set(29 * u, 22 * u, 47 * u, 30 * u)
         crX = 17 * u; crY = 78 * u; crR = 12 * u
         mat.set(vfHouse.left - 15 * u, 3 * u, vfHouse.left - 4 * u, 14 * u)
         val d = (cnR * 2).toInt().coerceAtLeast(8)
